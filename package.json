@@ -88,6 +88,7 @@
     "@codemirror/state": "^6.5.2",
     "@codemirror/view": "^6.41.1",
     "@duckdb/duckdb-wasm": "1.33.1-dev64.0",
+    "@lakebi/core": "https://github.com/vakamo-labs/lakeBI/releases/download/v0.1.0/lakebi-core-0.1.0.tgz",
     "@wdns/vue-code-block": "^2.3.5",
     "apache-arrow": "^21.1.0",
     "aws4fetch": "^1.0.20",

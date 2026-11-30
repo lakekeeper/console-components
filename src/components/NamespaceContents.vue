@@ -172,7 +172,7 @@
                     <v-img :src="rowBrandIcon(item)!" width="18" height="18" />
                   </v-icon>
                   <v-icon v-else size="small" class="mr-2" :color="KIND_META[item.kind].color">
-                    {{ KIND_META[item.kind].icon }}
+                    {{ rowGlyph(item) }}
                   </v-icon>
                   <span class="nsc-name__text">{{ item.name }}</span>
                 </span>
@@ -437,6 +437,7 @@ import { useItemRights, type ItemTarget } from '@/composables/useItemRights';
 import { isForbiddenError } from '@/common/errorUtils';
 import { tagRefusal } from '@/composables/useTagRights';
 import { formatIcon } from '@/common/formatIcons';
+import { lakebiGlyph, lakebiLabel } from '@/common/lakebiFormats';
 import { namespaceMoveRefusal } from '@/common/namespaceMove';
 import {
   normalizeSelection,
@@ -681,6 +682,11 @@ function rowBrandIcon(row: ContentRow): string | null {
     : null;
 }
 
+/** Kind glyph, or the LakeBI object's own glyph for its generic-table formats. */
+function rowGlyph(row: ContentRow): string {
+  return (row.kind === 'generic' && lakebiGlyph(row.format)) || KIND_META[row.kind].icon;
+}
+
 function typeLabel(row: ContentRow): string {
   if (row.kind === 'namespace') return 'Namespace';
   if (row.kind === 'view') return 'View';
@@ -692,6 +698,8 @@ function typeLabel(row: ContentRow): string {
     return isDeleted.value ? what : `${what} · deleted ${relative(row.deletedAt)}`;
   }
   if (row.kind === 'table') return 'Iceberg table';
+  const lakebi = lakebiLabel(row.format);
+  if (lakebi) return lakebi;
   const format = row.format || 'generic';
   return `${format.charAt(0).toUpperCase()}${format.slice(1)} table`;
 }
