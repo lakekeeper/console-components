@@ -398,6 +398,11 @@ export {
   type LakeBIPointer,
   type LakeBIReadRefusal,
 } from './composables/useLakeBIObject';
+export {
+  useLakeBIConsole,
+  LakeBIAccessDenied,
+  type LakeBITabularRef,
+} from './composables/useLakeBIConsole';
 
 // Export generated OpenAPI types for permissions
 export type {
