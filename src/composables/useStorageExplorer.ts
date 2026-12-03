@@ -308,7 +308,7 @@ async function getObjectBytes(res: StorageLoadResult, absPath: string): Promise<
       : base.replace('://', `://${parsed.bucket}.`);
     const url = `${root}/${encodeKey(absPath)}`;
     try {
-      resp = await client.fetch(url, { method: 'GET' });
+      resp = await client.fetch(url, { method: 'GET', cache: 'no-store' });
     } catch (e) {
       throw await networkFailure(e, url);
     }
@@ -319,7 +319,7 @@ async function getObjectBytes(res: StorageLoadResult, absPath: string): Promise<
     const host = parsed.host || `${parsed.account}.dfs.core.windows.net`;
     const url = `https://${host}/${parsed.filesystem}/${encodeKey(absPath)}?${sas.replace(/^\?/, '')}`;
     try {
-      resp = await fetch(url, { method: 'GET' });
+      resp = await fetch(url, { method: 'GET', cache: 'no-store' });
     } catch (e) {
       throw await networkFailure(e, url);
     }
@@ -328,7 +328,7 @@ async function getObjectBytes(res: StorageLoadResult, absPath: string): Promise<
     if (!token) throw new StorageListError('No GCS OAuth token in vended credentials', 'config');
     const url = `https://storage.googleapis.com/storage/v1/b/${encodeURIComponent(parsed.bucket)}/o/${encodeURIComponent(absPath)}?alt=media`;
     try {
-      resp = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+      resp = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
     } catch (e) {
       throw await networkFailure(e, url);
     }
@@ -813,6 +813,104 @@ async function deleteGcs(
   }
 }
 
+// ---- Create-only small writes (LakeBI version files, ADR-0013) ---------------
+/** Thrown when a create-only write finds the object already there. */
+export class ObjectExists extends Error {
+  constructor(public path: string) {
+    super(`${path} already exists`);
+    this.name = 'ObjectExists';
+  }
+}
+
+/**
+ * Write a small object only if nothing is stored at `absPath` yet. S3/MinIO/
+ * SeaweedFS use If-None-Match: *, ADLS overwrite=false, GCS ifGenerationMatch=0.
+ * Stores that ignore the condition (Ceph RGW, older S3 clones) overwrite.
+ */
+async function putIfAbsent(res: StorageLoadResult, absPath: string, body: Blob): Promise<void> {
+  const parsed = parseLocation(res.location);
+  const cfg = resolveConfig(res);
+  const contentType = body.type || 'application/octet-stream';
+  let resp: Response;
+  let url = absPath;
+  try {
+    if (parsed.kind === 's3') {
+      const accessKeyId = cfg['s3.access-key-id'];
+      const secretAccessKey = cfg['s3.secret-access-key'];
+      if (!accessKeyId || !secretAccessKey)
+        throw new StorageListError('No S3 access key in vended credentials', 'config');
+      const region = cfg['s3.region'] || cfg['client.region'] || 'us-east-1';
+      const endpoint = cfg['s3.endpoint'];
+      const pathStyle = String(cfg['s3.path-style-access'] ?? 'true') === 'true';
+      const client = new AwsClient({
+        accessKeyId,
+        secretAccessKey,
+        sessionToken: cfg['s3.session-token'],
+        region,
+        service: 's3',
+      });
+      const base = endpoint ? endpoint.replace(/\/+$/, '') : `https://s3.${region}.amazonaws.com`;
+      const root = pathStyle
+        ? `${base}/${parsed.bucket}`
+        : base.replace('://', `://${parsed.bucket}.`);
+      url = `${root}/${encodeKey(absPath)}`;
+      resp = await client.fetch(url, {
+        method: 'PUT',
+        body,
+        headers: { 'Content-Type': contentType, 'If-None-Match': '*' },
+      });
+    } else if (parsed.kind === 'adls') {
+      const sasKey = Object.keys(cfg).find((k) => k.startsWith('adls.sas-token.'));
+      const sas = sasKey ? cfg[sasKey] : undefined;
+      if (!sas) throw new StorageListError('No ADLS SAS token in vended credentials', 'config');
+      const host = parsed.host || `${parsed.account}.dfs.core.windows.net`;
+      const sasQ = sas.replace(/^\?/, '');
+      url = `https://${host}/${parsed.filesystem}/${encodeKey(absPath)}`;
+      resp = await fetch(`${url}?resource=file&overwrite=false&${sasQ}`, {
+        method: 'PUT',
+        headers: { 'If-None-Match': '*' },
+      });
+      if (resp.ok) {
+        const bytes = await body.arrayBuffer();
+        const app = await fetch(`${url}?action=append&position=0&${sasQ}`, {
+          method: 'PATCH',
+          body: bytes,
+          headers: { 'Content-Type': 'application/octet-stream' },
+        });
+        resp = app.ok
+          ? await fetch(`${url}?action=flush&position=${bytes.byteLength}&${sasQ}`, {
+              method: 'PATCH',
+              headers: { 'x-ms-content-type': contentType },
+            })
+          : app;
+      }
+    } else if (parsed.kind === 'gcs') {
+      const token = cfg['gcs.oauth2.token'];
+      if (!token) throw new StorageListError('No GCS OAuth token in vended credentials', 'config');
+      url = `https://storage.googleapis.com/upload/storage/v1/b/${encodeURIComponent(parsed.bucket)}/o?uploadType=media&ifGenerationMatch=0&name=${encodeURIComponent(absPath)}`;
+      resp = await fetch(url, {
+        method: 'POST',
+        body,
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': contentType },
+      });
+    } else {
+      throw new StorageListError(`Scheme "${parsed.scheme}" not supported`, 'unsupported');
+    }
+  } catch (e) {
+    if (e instanceof StorageListError) throw e;
+    throw await networkFailure(e, url, 'write');
+  }
+  if (resp.status === 412 || resp.status === 409) throw new ObjectExists(absPath);
+  if (!resp.ok) {
+    const t = await resp.text().catch(() => '');
+    throw new StorageListError(
+      `Write ${resp.status}: ${t.slice(0, 200)}`,
+      resp.status === 403 ? 'forbidden' : 'http',
+      resp.status,
+    );
+  }
+}
+
 export function useStorageExplorer() {
   /** List the immediate children of `absPrefix` (an absolute key within the bucket/filesystem). */
   async function listPrefix(res: StorageLoadResult, absPrefix: string): Promise<StorageEntry[]> {
@@ -880,5 +978,19 @@ export function useStorageExplorer() {
     );
   }
 
-  return { listPrefix, getObject, putObject, deleteObject, rootPrefix, toUri, parseLocation };
+  /** Create-only write of a small object; throws `ObjectExists` when something is there. */
+  async function putObjectIfAbsent(res: StorageLoadResult, absPath: string, body: Blob) {
+    return putIfAbsent(res, absPath, body);
+  }
+
+  return {
+    listPrefix,
+    getObject,
+    putObject,
+    putObjectIfAbsent,
+    deleteObject,
+    rootPrefix,
+    toUri,
+    parseLocation,
+  };
 }

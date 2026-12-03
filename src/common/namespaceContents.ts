@@ -1,5 +1,6 @@
 /** A type the namespace page's Contents tab can narrow to. */
-export type ContentKind = 'namespaces' | 'tables' | 'generic' | 'views' | 'datasets' | 'deleted';
+export type ContentKind =
+  'namespaces' | 'tables' | 'generic' | 'views' | 'datasets' | 'reports' | 'models' | 'deleted';
 
 /**
  * What Contents shows: the chosen types, several at once. Empty means "All".
@@ -15,6 +16,8 @@ export const CONTENT_KINDS: readonly ContentKind[] = [
   'generic',
   'views',
   'datasets',
+  'reports',
+  'models',
   'deleted',
 ];
 

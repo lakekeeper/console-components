@@ -501,6 +501,9 @@ const TYPE_CHIPS: Array<{ value: ContentType; label: string; icon: string }> = [
   { value: 'generic', label: 'Generic tables', icon: 'mdi-table-cog' },
   { value: 'views', label: 'Views', icon: 'mdi-view-grid-outline' },
   { value: 'datasets', label: 'Datasets', icon: 'mdi-file-multiple-outline' },
+  // LakeBI objects are generic tables; they get chips of their own.
+  { value: 'reports', label: 'Reports', icon: 'mdi-chart-box-outline' },
+  { value: 'models', label: 'Semantic models (Ossie)', icon: 'mdi-graph-outline' },
   { value: 'deleted', label: 'Deleted', icon: 'mdi-delete-clock-outline' },
 ];
 
@@ -521,8 +524,21 @@ const SOURCE: Record<ContentKind, { list: ListKey; kind: Kind }> = {
   views: { list: 'views', kind: 'view' },
   generic: { list: 'generic', kind: 'generic' },
   datasets: { list: 'generic', kind: 'dataset' },
+  reports: { list: 'generic', kind: 'generic' },
+  models: { list: 'generic', kind: 'generic' },
   deleted: { list: 'deleted', kind: 'deleted' },
 };
+
+/** Whether a row belongs to a chosen type: reports and models are generic tables of
+ *  their format, and "Generic tables" then means the other generic tables. */
+function rowMatches(k: ContentKind, row: { kind: Kind; format?: string }): boolean {
+  if (SOURCE[k].kind !== row.kind) return false;
+  const f = (row.format ?? '').toLowerCase();
+  if (k === 'reports') return f === 'lakebi-report';
+  if (k === 'models') return f === 'ossie';
+  if (k === 'generic') return f !== 'lakebi-report' && f !== 'ossie';
+  return true;
+}
 /** Tree order: each list is read to its end before the next starts, so a later
  *  page is always appended and nothing above it moves. */
 const LIST_ORDER: ListKey[] = ['namespaces', 'tables', 'views', 'generic', 'deleted'];
@@ -887,7 +903,7 @@ async function readNext(mine: number, have: ContentRow[]): Promise<ContentRow[] 
   const keep = keptKinds.value;
   // Within a page: generic tables before datasets, each by name.
   const sorted = page.rows
-    .filter((r) => !keep || keep.has(r.kind))
+    .filter((r) => !keep || props.selection.some((k) => rowMatches(k, r)))
     .sort((a, b) => Number(a.kind === 'dataset') - Number(b.kind === 'dataset') || byName(a, b));
   if (page.next) {
     cursor.token = page.next;

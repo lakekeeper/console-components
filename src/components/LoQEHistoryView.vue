@@ -48,7 +48,25 @@
               <v-tooltip activator="parent" location="bottom">Failed only</v-tooltip>
             </v-btn>
           </v-btn-toggle>
+          <v-btn-toggle
+            v-model="source"
+            mandatory
+            density="compact"
+            variant="outlined"
+            divided
+            class="lqh-status"
+            aria-label="Who ran it">
+            <v-btn value="all" class="text-none" size="small">All</v-btn>
+            <v-btn value="mine" class="text-none" size="small">Mine</v-btn>
+            <v-btn value="lakebi" class="text-none" size="small" data-test="history-source-lakebi">
+              Reports & models
+              <v-tooltip activator="parent" location="bottom">
+                Queries LakeBI reports, semantic models and SQL views ran for you
+              </v-tooltip>
+            </v-btn>
+          </v-btn-toggle>
           <v-select
+            v-if="source !== 'lakebi'"
             v-model="filters.tab"
             :items="tabItems"
             label="Tab"
@@ -141,7 +159,13 @@
               <span v-else>{{ item.rowCount.toLocaleString() }}</span>
             </template>
             <template #item.tab="{ item }">
-              <span class="text-no-wrap" :class="{ 'text-medium-emphasis': !tabOpen(item) }">
+              <span v-if="item.origin" class="text-no-wrap" :title="originTitle(item)">
+                <v-icon size="14" class="mr-1" color="secondary">
+                  {{ ORIGIN_ICON[item.origin.kind] }}
+                </v-icon>
+                {{ item.origin.name }}
+              </span>
+              <span v-else class="text-no-wrap" :class="{ 'text-medium-emphasis': !tabOpen(item) }">
                 {{ tabLabel(item) }}
               </span>
             </template>
@@ -160,6 +184,11 @@
                     @click.stop></v-btn>
                 </template>
                 <v-list density="compact">
+                  <v-list-item
+                    v-if="item.origin?.url"
+                    :prepend-icon="ORIGIN_ICON[item.origin.kind]"
+                    :title="`Open ${ORIGIN_NOUN[item.origin.kind]}`"
+                    :to="item.origin.url" />
                   <v-list-item
                     v-if="tabOpen(item)"
                     prepend-icon="mdi-arrow-right-bold-box-outline"
@@ -467,13 +496,18 @@ const perTab = computed(() => Math.max(1, Math.round(settings.historyPerTab) || 
 const maxTotal = computed(() => Math.max(1, Math.round(settings.historyMax) || 1000));
 
 const filtersSet = computed(
-  () => !!filters.value.search || filters.value.status !== 'all' || !!filters.value.tab,
+  () =>
+    !!filters.value.search ||
+    filters.value.status !== 'all' ||
+    !!filters.value.tab ||
+    (filters.value.source ?? 'all') !== 'all',
 );
 
 function clearFilters() {
   filters.value.search = '';
   filters.value.status = 'all';
   filters.value.tab = '';
+  filters.value.source = 'all';
 }
 
 const tabItems = computed(() => [
@@ -491,6 +525,21 @@ watch(
   },
 );
 
+const ORIGIN_ICON = {
+  report: 'mdi-chart-box-outline',
+  model: 'mdi-graph-outline',
+  view: 'mdi-database-search-outline',
+} as const;
+const ORIGIN_NOUN = { report: 'report', model: 'semantic model', view: 'SQL view' } as const;
+const originTitle = (e: LoQEHistoryEntry) =>
+  e.origin
+    ? `${ORIGIN_NOUN[e.origin.kind]} ${e.origin.name}${e.origin.label ? ` · ${e.origin.label}` : ''}`
+    : '';
+/** Who ran it; saved filters from before this existed mean all. */
+const source = computed({
+  get: () => filters.value.source ?? 'all',
+  set: (v: 'all' | 'mine' | 'lakebi') => (filters.value.source = v),
+});
 const tabOpen = (e: LoQEHistoryEntry) => !!e.tabId && props.tabNames.has(e.tabId);
 const tabLabel = (e: LoQEHistoryEntry) =>
   e.tabId ? (props.tabNames.get(e.tabId) ?? 'closed tab') : '—';
@@ -501,8 +550,12 @@ const shown = computed(() => {
   return props.entries.filter((e) => {
     if (filters.value.status === 'failed' && !e.error) return false;
     if (filters.value.status === 'succeeded' && e.error) return false;
-    if (t === 'closed' && tabOpen(e)) return false;
-    if (t && t !== 'closed' && e.tabId !== t) return false;
+    if (source.value === 'mine' && e.origin) return false;
+    if (source.value === 'lakebi' && !e.origin) return false;
+    if (source.value !== 'lakebi') {
+      if (t === 'closed' && (tabOpen(e) || e.origin)) return false;
+      if (t && t !== 'closed' && e.tabId !== t) return false;
+    }
     if (q && !e.sql.toLowerCase().includes(q) && !(e.name ?? '').toLowerCase().includes(q))
       return false;
     return true;

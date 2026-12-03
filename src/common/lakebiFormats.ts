@@ -4,7 +4,7 @@
  * pointer under the table's base location.
  */
 export const LAKEBI_FORMATS = {
-  ossie: { glyph: 'mdi-graph-outline', label: 'Semantic model' },
+  ossie: { glyph: 'mdi-graph-outline', label: 'Semantic model (Ossie)' },
   'lakebi-report': { glyph: 'mdi-chart-box-outline', label: 'Report' },
   'lakebi-geo': { glyph: 'mdi-map-outline', label: 'Geo layer' },
 } as const;
