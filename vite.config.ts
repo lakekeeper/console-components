@@ -122,6 +122,7 @@ export default defineConfig({
         /^vue-json-pretty\/.*$/,
         '@duckdb/duckdb-wasm',
         'apache-arrow',
+        '@lakebi/core',
       ],
       output: {
         exports: 'named',

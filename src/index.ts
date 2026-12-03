@@ -73,6 +73,8 @@ import TableSchema from './components/TableSchema.vue';
 import TableActionsMenu from './components/TableActionsMenu.vue';
 import GenericTableHeader from './components/GenericTableHeader.vue';
 import GenericTableOverview from './components/GenericTableOverview.vue';
+import LakeBIObjectPane from './components/LakeBIObjectPane.vue';
+import SqlEditor from './components/SqlEditor.vue';
 import TableDetails from './components/TableDetails.vue';
 import TableHealth from './components/TableHealth.vue';
 import TableHealthActions from './components/TableHealthActions.vue';
@@ -224,6 +226,8 @@ export {
   TableActionsMenu,
   GenericTableHeader,
   GenericTableOverview,
+  LakeBIObjectPane,
+  SqlEditor,
   TableDetails,
   TableHealth,
   TableHealthActions,
@@ -388,6 +392,23 @@ export type { SavedReport, ChartConfig, ChartType } from './stores/reports';
 export * from './common/interfaces';
 export * from './common/enums';
 export * from './common/errorUtils';
+export * from './common/lakebiFormats';
+export {
+  useLakeBIObject,
+  LakeBIReadError,
+  LakeBISaveConflict,
+  LAKEBI_EXT,
+  type LakeBIContent,
+  type LakeBIVersion,
+  type LakeBIPointer,
+  type LakeBIReadRefusal,
+} from './composables/useLakeBIObject';
+export {
+  useLakeBIConsole,
+  LakeBIAccessDenied,
+  type LakeBITabularRef,
+  type LakeBIQueryMeta,
+} from './composables/useLakeBIConsole';
 
 // Export generated OpenAPI types for permissions
 export type {
@@ -562,6 +583,8 @@ const components = {
   TableActionsMenu,
   GenericTableHeader,
   GenericTableOverview,
+  LakeBIObjectPane,
+  SqlEditor,
   TableDetails,
   TableHealth,
   TableHealthActions,

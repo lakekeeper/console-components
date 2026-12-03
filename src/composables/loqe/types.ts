@@ -89,6 +89,18 @@ export interface LoQEHistoryEntry {
   name?: string;
   /** What DuckDB's profiler measured; its plan is kept apart (loqeDb). */
   stats?: LoQERunStats;
+  /** A run made by a LakeBI report, model or SQL view rather than typed in a LoQE tab. */
+  origin?: LoQERunOrigin;
+}
+
+export interface LoQERunOrigin {
+  kind: 'report' | 'model' | 'view';
+  /** The report, model or view. */
+  name: string;
+  /** What in it ran: a visual, a measure value, a data preview… */
+  label?: string;
+  /** Console route back to it. */
+  url?: string;
 }
 
 export interface LoQEPersistedCatalog {

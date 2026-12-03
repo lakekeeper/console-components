@@ -38,6 +38,7 @@ import {
   ListTablesResponse,
   LoadTableResultWritable,
   LoadViewResultWritable,
+  CreateViewRequest,
   Namespace,
   PageToken,
 } from '@/gen/iceberg/types.gen';
@@ -3816,6 +3817,28 @@ async function listViews(
   }
 }
 
+/** List views with their UUIDs (LakeBI report sources). New wrapper; errors stay with the caller when notify=false. */
+async function listViewsWithUuids(
+  id: string,
+  ns: string,
+  pageToken?: PageToken,
+  notify?: boolean,
+): Promise<ListTablesResponse> {
+  try {
+    const client = iceClient.client;
+    const { data, error } = await ice.listViews({
+      client,
+      path: { prefix: id, namespace: ns },
+      query: { pageToken: pageToken || undefined, pageSize: 1000, returnUuids: true },
+    });
+    if (error) throw error;
+    return data as ListTablesResponse;
+  } catch (error: any) {
+    handleError(error, 'listViews', notify);
+    throw error;
+  }
+}
+
 async function loadView(
   warehouseId: string,
   namespacePath: string,
@@ -3841,6 +3864,32 @@ async function loadView(
     return result;
   } catch (error: any) {
     handleError(error, 'loadView', notify);
+    throw error;
+  }
+}
+
+/** Create an Iceberg view. New wrapper for LakeBI's SQL views; errors are left to the caller when notify=false. */
+async function createView(
+  warehouseId: string,
+  namespacePath: string,
+  body: CreateViewRequest,
+  notify?: boolean,
+): Promise<LoadViewResultWritable> {
+  try {
+    const client = iceClient.client;
+    const { data, error } = await ice.createView({
+      client,
+      path: {
+        prefix: warehouseId,
+        namespace: normalizeNamespacePath(namespacePath),
+      },
+      body,
+    });
+    if (error) throw error;
+    if (notify) handleSuccess('createView', `View '${body.name}' created`, notify);
+    return data as LoadViewResultWritable;
+  } catch (error: any) {
+    handleError(error, 'createView', notify);
     throw error;
   }
 }
@@ -7478,6 +7527,8 @@ export function useFunctions(config?: any) {
     loadTableCustomized,
     loadTableVendedCredentials,
     loadView,
+    createView,
+    listViewsWithUuids,
     loadGenericTable,
     loadGenericTableCredentials,
     createGenericTable,

@@ -210,7 +210,7 @@
             v-else-if="item.type === 'table' || item.type === 'generic-table'"
             size="x-small"
             class="text-medium-emphasis">
-            mdi-alpha-g
+            {{ lakebiGlyph(item.format) ?? 'mdi-alpha-g' }}
           </v-icon>
           <v-icon size="x-small" v-else-if="item.type === 'view'">mdi-eye-outline</v-icon>
           <v-icon size="small" v-else-if="item.type === 'load-more'" class="text-medium-emphasis">
@@ -343,6 +343,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, watch, computed, onBeforeUnmount, nextTick } from 'vue';
+import { lakebiGlyph } from '@/common/lakebiFormats';
 import { useRoute } from 'vue-router';
 import { useFunctions } from '@/plugins/functions';
 import { useVisualStore } from '@/stores/visual';
@@ -832,7 +833,7 @@ function pinIcon(pin: PinnedObject): IconSpec {
       return { src: icebergIcon };
     default: {
       const src = formatIcon(pin.format);
-      return src ? { src } : { icon: 'mdi-alpha-g' };
+      return src ? { src } : { icon: lakebiGlyph(pin.format) ?? 'mdi-alpha-g' };
     }
   }
 }

@@ -36,6 +36,12 @@ const userSqlRestriction = {
   selector: "CallExpression[callee.name='userSql']",
   message: 'userSql() is only for SQL the user typed. Build SQL from names and values with sql`…`.',
 };
+// `compiledSql` is for @lakebi/core's compiler output, taken only by the LakeBI bridge.
+const compiledSqlRestriction = {
+  selector: "CallExpression[callee.name='compiledSql']",
+  message: 'compiledSql() is only for @lakebi/core compiler output (useLakeBIConsole).',
+};
+const compiledSqlFiles = ['src/composables/useLakeBIConsole.ts'];
 const userSqlFiles = [
   'src/components/LoQEExplorer.vue',
   'src/components/SqlEditor.vue',
@@ -125,13 +131,24 @@ export default [
             '`crossfade` makes window panes invisible on a light surface (permanent mix-blend-mode: plus-lighter). Omit it.',
         },
       ],
-      'no-restricted-syntax': ['error', ...sqlRestrictions, userSqlRestriction],
+      'no-restricted-syntax': [
+        'error',
+        ...sqlRestrictions,
+        userSqlRestriction,
+        compiledSqlRestriction,
+      ],
     },
   },
   {
     files: userSqlFiles,
     rules: {
-      'no-restricted-syntax': ['error', ...sqlRestrictions],
+      'no-restricted-syntax': ['error', ...sqlRestrictions, compiledSqlRestriction],
+    },
+  },
+  {
+    files: compiledSqlFiles,
+    rules: {
+      'no-restricted-syntax': ['error', ...sqlRestrictions, userSqlRestriction],
     },
   },
 ];

@@ -94,8 +94,10 @@ export const useLoQEStore = defineStore(
       status: 'all' | 'succeeded' | 'failed';
       /** A tab id, `closed` for runs whose tab is gone, or empty for all. */
       tab: string;
+      /** Who ran it: typed in LoQE (`mine`), run by a LakeBI report or model (`lakebi`), or both. */
+      source?: 'all' | 'mine' | 'lakebi';
       foldOut: boolean;
-    }>({ search: '', status: 'all', tab: '', foldOut: false });
+    }>({ search: '', status: 'all', tab: '', source: 'all', foldOut: false });
 
     // ── Extensions ──────────────────────────────────────────────────
 
