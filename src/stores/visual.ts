@@ -627,6 +627,7 @@ export const useVisualStore = defineStore(
         }
 
         // The SQL page's tabs, kept under its old name (LoQE) by older builds.
+        // TODO(remove with Lakekeeper 0.17): LoQE → SQL migration.
         migrateLegacySqlTabs(state, '__sql__');
 
         const trees = state?.warehouseTreeState;

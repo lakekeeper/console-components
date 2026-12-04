@@ -3,6 +3,9 @@
  * name. These keys move once to the new name, before the stores read them:
  * copied, then the old key removed. If the new key is already there (another
  * tab got here first), it wins and the old one just goes.
+ *
+ * TODO(remove with Lakekeeper 0.17): LoQE → SQL migration. Delete this file and its
+ * callers (stores/sql.ts, stores/visual.ts, composables/sql/sqlDb.ts) together.
  */
 const LOCAL_STORAGE_MOVES: ReadonlyArray<readonly [string, string]> = [
   ['loqe', 'sql'],

@@ -61,6 +61,7 @@ export const useSqlStore = defineStore(
   'sql',
   () => {
     // Before the persisted-state plugin reads `sql`: move what LoQE kept.
+    // TODO(remove with Lakekeeper 0.17): LoQE → SQL migration.
     migrateLegacyLocalStorage();
 
     // ── State ───────────────────────────────────────────────────────

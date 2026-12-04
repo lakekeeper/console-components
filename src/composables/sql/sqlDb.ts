@@ -37,6 +37,8 @@ let opening: Promise<IDBDatabase | null> | null = null;
 function open(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === 'undefined') return Promise.resolve(null);
   opening ??= openCurrent().then(async (db) => {
+    // TODO(remove with Lakekeeper 0.17): LoQE → SQL migration: drop moveLegacyDb,
+    // readLegacy, deleteLegacyDb and LEGACY_*. Keep META and DB_VERSION 3.
     if (db) await moveLegacyDb(db);
     return db;
   });
