@@ -32,10 +32,10 @@ src/
     useCatalogPermissions.ts        # 7 catalog permission composables + useConfig(), hasAction()
     useAuthorizerPermissions.ts     # 7 authorizer (OpenFGA) permission composables
     useAuth.ts                      # useAuth() composable (re-export from auth plugin)
-    useLoQE.ts                      # DuckDB WASM local query engine composable
+    useSqlEngine.ts                  # DuckDB WASM local query engine composable
     useStorageValidation.ts         # Storage URL validation for DuckDB
-    loqe/
-      LoQEEngine.ts                 # DuckDB WASM engine class (init, query, attach catalogs)
+    sql/
+      SqlEngine.ts                  # DuckDB WASM engine class (init, query, attach catalogs)
   stores/
     index.ts                        # Pinia setup + persistedstate plugin
     visual.ts                       # Theme, project, server info, snackbar, SQL tabs, PolicyBuilderState
@@ -44,7 +44,7 @@ src/
     notifications.ts                # Notification state
     navigation.ts                   # Route tracking for post-auth redirect
     duckdbSettings.ts               # DuckDB WASM settings (row limits, etc.)
-    loqe.ts                         # LoQE persisted state (extensions, catalogs, query history)
+    sql.ts                              # SQL persisted state (extensions, catalogs, query history)
   common/
     interfaces.ts                   # Shared TypeScript interfaces (Header, Breadcrumb, NamespaceResponse, etc.)
     enums.ts                        # Shared enums (Type, Intent, ObjectType, etc.)
@@ -87,7 +87,7 @@ openapi/
 | `useNotificationStore()`   | Notification management for the app                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `useNavigationStore()`     | `updateCurrentLocation()` — tracks current route for restoration after re-authentication                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `useDuckDBSettingsStore()` | DuckDB WASM settings — `DUCKDB_DEFAULTS`, `ROW_LIMIT_OPTIONS` exported                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `useLoQEStore()`           | Local Query Engine persisted state (extensions, catalogs, query history)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `useSqlStore()`            | Local Query Engine persisted state (extensions, catalogs, query history)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 ### PolicyBuilderState (in visual store)
 
@@ -278,9 +278,9 @@ app.use(auth);
 
 `TaskManager` (warehouse task list), `TaskDetails`, `TaskDetailsPanel` (a task's details, header and actions inside a `DetailsSidePanel`), `TaskConfigDialog` (queue config)
 
-### SQL / LoQE
+### SQL
 
-`SqlEditor` (multi-tab SQL editor for DuckDB queries), `LoQEExplorer` (local query engine explorer), `LoQENavigationTree` (catalog/schema/table tree for SQL), `DuckDBSettingsDialog` (row limits, extensions)
+`SqlEditor` (multi-tab SQL editor for DuckDB queries), `SqlExplorer` (local query engine explorer), `SqlNavigationTree` (catalog/schema/table tree for SQL), `DuckDBSettingsDialog` (row limits, extensions)
 
 ### Misc
 
@@ -288,14 +288,14 @@ app.use(auth);
 
 ---
 
-## LoQE — Local Query Engine
+## SQL — in-browser engine (formerly LoQE)
 
-LoQE (Local Query Engine) provides in-browser SQL queries via DuckDB WASM:
+The SQL page (formerly LoQE, Local Query Engine) provides in-browser SQL queries via DuckDB WASM:
 
-- **`LoQEEngine`** class (`composables/loqe/LoQEEngine.ts`): initializes DuckDB WASM, attaches Iceberg catalogs via `ATTACH`, manages connection pool
-- **`useLoQE(config)`** composable: wraps engine with Vue reactivity — `executeQuery()`, `fetchCompletions()`, `attachCatalog()`, `detachCatalog()`, `isInitialized`
-- **`useLoQEStore()`**: persists extensions, attached catalogs, query history
-- **SQL** (`composables/loqe/sql.ts`): LoQE runs only `Sql` values. Build them with the `sql` tagged template and `ident()`/`literal()`/`num()`; `userSql()` is only for text the user typed. The type check and ESLint enforce this.
+- **`SqlEngine`** class (`composables/sql/SqlEngine.ts`): initializes DuckDB WASM, attaches Iceberg catalogs via `ATTACH`, manages connection pool
+- **`useSqlEngine(config)`** composable: wraps engine with Vue reactivity — `executeQuery()`, `fetchCompletions()`, `attachCatalog()`, `detachCatalog()`, `isInitialized`
+- **`useSqlStore()`**: persists extensions, attached catalogs, query history
+- **SQL** (`composables/sql/sql.ts`): SQL runs only `Sql` values. Build them with the `sql` tagged template and `ident()`/`literal()`/`num()`; `userSql()` is only for text the user typed. The type check and ESLint enforce this.
 - **`useDuckDBSettingsStore()`**: row limits, DuckDB settings
 - Bundles served from app's public directory (`/duckdb/duckdb-*.wasm`)
 - Completions: catalog → schema → table → column with smart entity resolution
@@ -540,7 +540,7 @@ API responses with i64 values must use raw `fetch` + `json-bigint`. Do NOT use t
 
 - `@duckdb/duckdb-wasm` is excluded from Vite's dep optimizer (`optimizeDeps.exclude`)
 - WASM bundles must be served from the consuming app's public directory
-- The `LoQEEngine` resolves bundle paths relative to `window.location.origin`
+- The `SqlEngine` resolves bundle paths relative to `window.location.origin`
 
 ### Peer dependencies
 

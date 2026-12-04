@@ -1,5 +1,5 @@
 /**
- * Queries as `.sql` files: what LoQE writes when a run, a tab or a selection of
+ * Queries as `.sql` files: what SQL writes when a run, a tab or a selection of
  * runs is downloaded, and what it reads back when a file is opened or dropped.
  *
  * A file starts with a header of SQL comments, so it runs as-is in DuckDB and
@@ -11,11 +11,11 @@
  * SELECT 42 AS answer;
  * ```
  */
-import type { LoQEHistoryEntry } from './types';
+import type { SqlHistoryEntry } from './types';
 
 /** What a run's header needs; a history entry has it all. */
 export type SqlFileRun = Pick<
-  LoQEHistoryEntry,
+  SqlHistoryEntry,
   'sql' | 'executedAt' | 'durationMs' | 'rowCount' | 'error' | 'name'
 >;
 
@@ -116,9 +116,9 @@ export function runFileName(run: Pick<SqlFileRun, 'name' | 'executedAt'>): strin
   return `${slugify(run.name ?? '') || 'query'}-${fileStamp(run.executedAt)}.sql`;
 }
 
-/** The file for a selection: a single run keeps its own name, more are `loqe-runs-<now>.sql`. */
+/** The file for a selection: a single run keeps its own name, more are `sql-runs-<now>.sql`. */
 export function runsFileName(runs: SqlFileRun[], now = Date.now()): string {
-  return runs.length === 1 ? runFileName(runs[0]) : `loqe-runs-${fileStamp(now)}.sql`;
+  return runs.length === 1 ? runFileName(runs[0]) : `sql-runs-${fileStamp(now)}.sql`;
 }
 
 /** Whether a picked or dropped file can be opened as a query: `.sql`, or plain text. */
@@ -137,7 +137,7 @@ export function tabNameFromFile(fileName: string): string {
 const HEADER_LINE = /^--\s*(name|run):.*$/;
 
 /**
- * A file's SQL without the header LoQE wrote at its top, so a file exported and
+ * A file's SQL without the header SQL wrote at its top, so a file exported and
  * opened again holds the same SQL, and exporting it again does not stack a
  * second header. Only the leading `-- name:` / `-- run:` lines go; any other
  * comment, and the headers of later runs in a combined file, stay.

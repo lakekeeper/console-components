@@ -1,4 +1,4 @@
-import type { LoQERunProfile, LoQERunStats } from './runProfile';
+import type { SqlRunProfile, SqlRunStats } from './runProfile';
 import type { SqlConnection } from './SqlConnection';
 
 // ── Engine Configuration ──────────────────────────────────────────────
@@ -11,7 +11,7 @@ export interface SqlCompletionItem {
   detail?: string;
 }
 
-export interface LoQEConfig {
+export interface SqlConfig {
   /** Base URL prefix for locating DuckDB WASM/worker assets (e.g. '' or '/ui') */
   baseUrlPrefix: string;
   /** Maximum number of pooled connections. Defaults to 4. */
@@ -20,7 +20,7 @@ export interface LoQEConfig {
 
 // ── Query Results ─────────────────────────────────────────────────────
 
-export interface LoQEQueryResult {
+export interface SqlQueryResult {
   columns: string[];
   rows: any[][];
   /** Number of rows returned to JS (may be capped). */
@@ -31,12 +31,12 @@ export interface LoQEQueryResult {
   truncated: boolean;
   executionTimeMs: number;
   /** DuckDB's profile of this run; null when it could not be read. */
-  profile?: LoQERunProfile | null;
+  profile?: SqlRunProfile | null;
 }
 
 // ── Catalog ───────────────────────────────────────────────────────────
 
-export interface LoQECatalogConfig {
+export interface SqlCatalogConfig {
   catalogName: string;
   restUri: string;
   accessToken: string;
@@ -59,7 +59,7 @@ export interface AttachedCatalog {
 
 // ── Extensions ────────────────────────────────────────────────────────
 
-export interface LoQEExtension {
+export interface SqlExtension {
   name: string;
   installed: boolean;
   loaded: boolean;
@@ -76,22 +76,22 @@ export interface PooledConnection {
 
 // ── Persisted State ───────────────────────────────────────────────────
 
-export interface LoQEHistoryEntry {
+export interface SqlHistoryEntry {
   id: string;
   sql: string;
   executedAt: number;
   durationMs: number;
   rowCount: number;
   error?: string;
-  /** The LoQE query tab that ran it; absent for entries from before tabs had history. */
+  /** The SQL query tab that ran it; absent for entries from before tabs had history. */
   tabId?: string;
   /** A name the user gave this run. */
   name?: string;
-  /** What DuckDB's profiler measured; its plan is kept apart (loqeDb). */
-  stats?: LoQERunStats;
+  /** What DuckDB's profiler measured; its plan is kept apart (sqlDb). */
+  stats?: SqlRunStats;
 }
 
-export interface LoQEPersistedCatalog {
+export interface SqlPersistedCatalog {
   catalogName: string;
   restUri: string;
   projectId?: string;

@@ -28,7 +28,7 @@ export class ConnectionPool {
    * capacity the returned promise will resolve once another caller releases.
    */
   async acquire(): Promise<PooledConnection> {
-    if (this._disposed) throw new Error('[LoQE] Connection pool is disposed');
+    if (this._disposed) throw new Error('[SQL] Connection pool is disposed');
 
     // 1. Reuse an idle connection
     const free = this.pool.find((c) => !c.inUse);

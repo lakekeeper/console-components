@@ -163,7 +163,7 @@
         class="tree-view pa-2"
         style="background-color: transparent !important; --v-treeview-indent-line-opacity: 0.2">
         <template v-slot:prepend="{ item }">
-          <!-- Warehouse: cloud provider icon, chosen like LoQE's (common/storageIcon). -->
+          <!-- Warehouse: cloud provider icon, chosen like SQL's (common/storageIcon). -->
           <template v-if="item.type === 'warehouse'">
             <v-icon v-if="warehouseIcon(item).src" size="small">
               <v-img
@@ -775,7 +775,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onGlobalKeydown);
 });
 
-/** Which mark a warehouse wears; shared with LoQE so the two trees cannot drift. */
+/** Which mark a warehouse wears; shared with SQL so the two trees cannot drift. */
 function warehouseIcon(
   item: Pick<TreeItem, 'storageType' | 'storageFlavor' | 'storageEndpoint'>,
 ): IconSpec {
@@ -784,7 +784,7 @@ function warehouseIcon(
 
 // ── Pins ──────────────────────────────────────────────────────────────
 
-// Shared with LoQE: one list, narrowed to the warehouse this tree shows.
+// Shared with SQL: one list, narrowed to the warehouse this tree shows.
 const {
   pins: pinnedObjects,
   isPinned,

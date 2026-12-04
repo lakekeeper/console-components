@@ -5,7 +5,7 @@ import pluginVue from 'eslint-plugin-vue';
 import eslintConfigPrettier from 'eslint-config-prettier';
 import pluginPrettier from 'eslint-plugin-prettier';
 
-// SQL for DuckDB is an `Sql` built with `src/composables/loqe/sql.ts`; these keep
+// SQL for DuckDB is an `Sql` built with `src/composables/sql/sql.ts`; these keep
 // string-built SQL from coming back.
 const sqlRestrictions = [
   {
@@ -37,9 +37,9 @@ const userSqlRestriction = {
   message: 'userSql() is only for SQL the user typed. Build SQL from names and values with sql`…`.',
 };
 const userSqlFiles = [
-  'src/components/LoQEExplorer.vue',
+  'src/components/SqlExplorer.vue',
   'src/components/SqlEditor.vue',
-  'src/composables/loqe/sql.test.ts',
+  'src/composables/sql/sql.test.ts',
 ];
 
 /** @type {import('eslint').Linter.Config[]} */

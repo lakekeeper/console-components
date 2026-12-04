@@ -109,7 +109,7 @@ import { GetWarehouseResponse } from '@/gen/management/types.gen';
 import { useFunctions } from '@/plugins/functions';
 
 // Registers the <l-helix> custom element. Idempotent (no-ops if another
-// component, e.g. LoQEExplorer, already registered it) — don't rely on
+// component, e.g. SqlExplorer, already registered it) — don't rely on
 // load order between components that both use <l-helix>.
 helix.register();
 import { useVisualStore } from '@/stores/visual';

@@ -251,11 +251,11 @@ The library uses OIDC (OpenID Connect) for authentication via `oidc-client-ts`. 
 - Callback handling
 - Token storage in sessionStorage
 
-## Azure Data Lake Storage in LoQE
+## Azure Data Lake Storage in the SQL editor
 
-LoQE and table previews can read Iceberg tables stored in Azure Data Lake Storage Gen2 (ADLS) through the bundled `azure_wasm` DuckDB extension. Enable credential vending for the warehouse so Lakekeeper can supply the SAS tokens needed to read its files.
+The SQL editor and table previews can read Iceberg tables stored in Azure Data Lake Storage Gen2 (ADLS) through the bundled `azure_wasm` DuckDB extension. Enable credential vending for the warehouse so Lakekeeper can supply the SAS tokens needed to read its files.
 
-**ADLS access through LoQE is read-only.** The `azure_wasm` extension does not support writing to ADLS, so SQL operations that write data to ADLS are unsupported in the browser query engine.
+**ADLS access through the SQL editor is read-only.** The `azure_wasm` extension does not support writing to ADLS, so SQL operations that write data to ADLS are unsupported in the browser query engine.
 
 ### Configure storage CORS
 

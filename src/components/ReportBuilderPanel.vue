@@ -316,7 +316,7 @@ import {
   Legend,
   Filler,
 } from 'chart.js';
-import type { LoQEQueryResult } from '../composables/loqe/types';
+import type { SqlQueryResult } from '../composables/sql/types';
 import {
   useReportsStore,
   type ChartType,
@@ -342,7 +342,7 @@ ChartJS.register(
 );
 
 const props = defineProps<{
-  result: LoQEQueryResult | null;
+  result: SqlQueryResult | null;
   sql: string;
 }>();
 

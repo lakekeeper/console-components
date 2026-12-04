@@ -1,7 +1,7 @@
 /**
  * SQL text for DuckDB, built so that a name or a value always arrives quoted.
  *
- * Every LoQE entry point that runs SQL takes an `Sql`, and an `Sql` comes only from
+ * Every SQL entry point that runs SQL takes an `Sql`, and an `Sql` comes only from
  * this module: the `sql` tagged template, whose interpolations must themselves be
  * `Sql`, the quoting helpers (`ident`, `literal`, `num`, `keyword`), and `userSql`
  * for text the user typed. The tag also refuses an interpolation that would land
@@ -213,7 +213,7 @@ export function lineComment(text: string): Sql {
 }
 
 /**
- * A table or view as LoQE names it: `"warehouse"."ns1.ns2"."table"`. The
+ * A table or view as SQL names it: `"warehouse"."ns1.ns2"."table"`. The
  * namespace levels arrive separated by `\x1F`, as in catalog API paths, and form
  * one identifier joined by `.`, the schema name DuckDB's Iceberg extension uses.
  */

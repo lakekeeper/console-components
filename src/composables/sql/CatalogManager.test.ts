@@ -3,7 +3,7 @@ import { secretNameFor } from './CatalogManager';
 
 describe('secretNameFor', () => {
   it('keeps plain lowercase names readable', () => {
-    expect(secretNameFor('sales')).toBe('loqe_secret_sales');
+    expect(secretNameFor('sales')).toBe('sql_secret_sales');
   });
 
   it('gives names that differ only in punctuation or case distinct secrets', () => {

@@ -15,7 +15,7 @@ beforeAll(async () => {
 });
 afterAll(() => db?.close());
 
-/** Every cell of a DuckDB result, read the way LoQEEngine reads rows. */
+/** Every cell of a DuckDB result, read the way SqlEngine reads rows. */
 function readRows(text: string): unknown[][] {
   const table = db.query(text);
   const readCell = table.schema.fields.map((f) => cellReader(f.type));

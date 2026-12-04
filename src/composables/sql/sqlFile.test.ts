@@ -97,7 +97,7 @@ describe('file names', () => {
 
   it('names a selection after its one run, or after now', () => {
     expect(runsFileName([run])).toBe('the-answer-2026-11-15-1602.sql');
-    expect(runsFileName([run, run], at)).toBe('loqe-runs-2026-11-15-1602.sql');
+    expect(runsFileName([run, run], at)).toBe('sql-runs-2026-11-15-1602.sql');
   });
 });
 

@@ -190,8 +190,8 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import type { LoQEHistoryEntry } from '../composables/loqe/types';
-import { downloadText, runFileName, runToSql } from '../composables/loqe/sqlFile';
+import type { SqlHistoryEntry } from '../composables/sql/types';
+import { downloadText, runFileName, runToSql } from '../composables/sql/sqlFile';
 
 /**
  * One query tab's runs, newest first, as a timeline beside the editor. Narrow
@@ -202,7 +202,7 @@ import { downloadText, runFileName, runToSql } from '../composables/loqe/sqlFile
  * on the dot alone changes nothing.
  */
 const props = defineProps<{
-  entries: LoQEHistoryEntry[];
+  entries: SqlHistoryEntry[];
   expanded: boolean;
 }>();
 
@@ -210,7 +210,7 @@ const emit = defineEmits<{
   (e: 'update:expanded', value: boolean): void;
   /** Replace the editor's text with this run's SQL, to adjust before running. */
   (e: 'replace', sql: string): void;
-  (e: 'openNewTab', entry: LoQEHistoryEntry): void;
+  (e: 'openNewTab', entry: SqlHistoryEntry): void;
   (e: 'insert', sql: string): void;
   /** Name a run; an empty name clears it. */
   (e: 'rename', id: string, name: string): void;
@@ -227,7 +227,7 @@ const confirmingRemove = ref(false);
 const openEntry = computed(() => props.entries.find((e) => e.id === openId.value) ?? null);
 const menuTarget = ref<Element | undefined>();
 
-function openFor(entry: LoQEHistoryEntry, event: MouseEvent) {
+function openFor(entry: SqlHistoryEntry, event: MouseEvent) {
   if (openId.value === entry.id) return close();
   if (openEntry.value) saveName(openEntry.value);
   confirmingRemove.value = false;
@@ -242,19 +242,19 @@ function close() {
   openId.value = null;
 }
 
-function saveName(entry: LoQEHistoryEntry) {
+function saveName(entry: SqlHistoryEntry) {
   const name = draftName.value.trim();
   if (name !== (entry.name ?? '')) emit('rename', entry.id, name);
 }
 
 /** Run an action on the open run, keeping a typed name, then close the card. */
-function act(run: (entry: LoQEHistoryEntry) => void) {
+function act(run: (entry: SqlHistoryEntry) => void) {
   const entry = openEntry.value;
   close();
   if (entry) run(entry);
 }
 
-function remove(entry: LoQEHistoryEntry) {
+function remove(entry: SqlHistoryEntry) {
   confirmingRemove.value = false;
   openId.value = null;
   emit('delete', entry.id);
@@ -269,7 +269,7 @@ const date = (ms: number) =>
     second: '2-digit',
   });
 
-const outcome = (entry: LoQEHistoryEntry) =>
+const outcome = (entry: SqlHistoryEntry) =>
   entry.error
     ? 'error'
     : `${entry.rowCount.toLocaleString()} row${entry.rowCount === 1 ? '' : 's'}`;
@@ -289,7 +289,7 @@ const when = (ms: number) =>
   });
 
 /** Save the run as a `.sql` file, with its name and outcome as a comment header. */
-function download(entry: LoQEHistoryEntry) {
+function download(entry: SqlHistoryEntry) {
   downloadText(runFileName(entry), runToSql(entry));
 }
 

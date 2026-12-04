@@ -35,7 +35,7 @@ const PINNABLE: PinnedObjectType[] = ['warehouse', 'namespace', 'table', 'view',
  * The current project's pins, as one tree should see them.
  *
  * `warehouseFilter` narrows the list to the warehouse a tree is showing, the
- * way the tree itself is narrowed. `types` drops what a tree cannot show — LoQE
+ * way the tree itself is narrowed. `types` drops what a tree cannot show — SQL
  * has no generic tables.
  */
 export function usePinnedObjects(opts: {

@@ -25,7 +25,7 @@
       </details>
       <span v-else class="lpt-val">{{ Array.isArray(value) ? value.join(', ') : value }}</span>
     </div>
-    <LoQEPlanTree
+    <SqlPlanTree
       v-for="(child, i) in node.children"
       :key="i"
       :node="child"
@@ -37,13 +37,13 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { LoQEPlanNode } from '../composables/loqe/runProfile';
+import type { SqlPlanNode } from '../composables/sql/runProfile';
 
-defineOptions({ name: 'LoQEPlanTree' });
+defineOptions({ name: 'SqlPlanTree' });
 
 const props = withDefaults(
   defineProps<{
-    node: LoQEPlanNode;
+    node: SqlPlanNode;
     /** The whole plan's operator time, for each operator's share. */
     totalMs: number;
     /** The slowest operator's time, to mark it. */

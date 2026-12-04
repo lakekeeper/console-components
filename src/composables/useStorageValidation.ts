@@ -1,5 +1,5 @@
 import { computed, type Ref } from 'vue';
-import { loqeVendingReason } from '@/common/vendedCredentials';
+import { sqlVendingReason } from '@/common/vendedCredentials';
 
 /**
  * Composable for validating storage type  const shouldShowUnsupportedWarning = computed(() => {
@@ -21,7 +21,7 @@ export function useStorageValidation(
 ) {
   // List of supported storage types for DuckDB WASM.
   // 'adls' works through the azure_wasm community extension (abfss:// + the SAS
-  // token vended by loadTable) — see LoQEEngine.attachCatalog.
+  // token vended by loadTable) — see SqlEngine.attachCatalog.
   // 'stackit' is S3 on the wire (StorageGRID): s3:// locations and an ordinary
   // S3 secret, so it rides the same httpfs path as an s3-compat warehouse and
   // needs no code of its own. R2 and Alibaba OSS arrive as `s3` profiles with a
@@ -75,7 +75,7 @@ export function useStorageValidation(
    * gets far enough for CORS to matter, and reporting a CORS failure sends the
    * operator to re-check a bucket configuration that is already correct.
    */
-  const vendedCredentialsReason = computed(() => loqeVendingReason(storageProfile?.value));
+  const vendedCredentialsReason = computed(() => sqlVendingReason(storageProfile?.value));
 
   /**
    * Check if we should show HTTP security warning for cloud storage

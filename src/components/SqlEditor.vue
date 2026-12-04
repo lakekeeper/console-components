@@ -37,8 +37,8 @@ import {
 } from '@codemirror/autocomplete';
 import { useTheme } from 'vuetify';
 import { format as formatSQL } from 'sql-formatter';
-import { ident, statementAt, userSql } from '../composables/loqe/sql';
-import type { SqlCompletionItem } from '../composables/loqe/types';
+import { ident, statementAt, userSql } from '../composables/sql/sql';
+import type { SqlCompletionItem } from '../composables/sql/types';
 
 const props = withDefaults(
   defineProps<{
@@ -788,7 +788,7 @@ watch(
   { deep: true },
 );
 
-// Watch fetchCompletions callback changes (e.g. when LoQE re-initialises)
+// Watch fetchCompletions callback changes (e.g. when SQL re-initialises)
 watch(
   () => props.fetchCompletions,
   (fn) => {

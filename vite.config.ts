@@ -39,7 +39,7 @@ function copyDuckDBFiles() {
       console.log('Copied DuckDB WASM files from @duckdb/duckdb-wasm');
 
       // Vendor the DuckDB extensions (iceberg/httpfs/avro, both wasm variants) so
-      // LoQE installs them from our own origin instead of extensions.duckdb.org —
+      // SQL installs them from our own origin instead of extensions.duckdb.org —
       // works airgapped/offline. Downloaded at build time (and cached) by
       // scripts/download-duckdb-extensions.mjs (wired to prebuild/predev),
       // version-locked to the duckdb-wasm core version.
@@ -47,7 +47,7 @@ function copyDuckDBFiles() {
       if (!existsSync(extSrc)) {
         throw new Error(
           `DuckDB extensions missing at ${extSrc}. Run \`npm run download-duckdb-extensions\` ` +
-            `(prebuild/predev normally do this). Without them LoQE cannot load extensions offline.`,
+            `(prebuild/predev normally do this). Without them SQL cannot load extensions offline.`,
         );
       }
       // Replace the generated mirror so versions pruned from the download cache

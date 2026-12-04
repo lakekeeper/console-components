@@ -1,6 +1,7 @@
 import { ref, reactive } from 'vue';
 // Utilities
 import { defineStore } from 'pinia';
+import { migrateLegacySqlTabs } from './legacyStorage';
 import { Project, SnackbarMsg } from '@/common/interfaces';
 import { Type } from '@/common/enums';
 import type { PinnedObject } from '@/composables/usePinnedObjects';
@@ -12,6 +13,8 @@ export interface SqlTab {
   name: string;
   content: string;
   createdAt: number;
+  /** Pinned tabs sit together on the left and have no close button. */
+  pinned?: boolean;
 }
 
 // Warehouse SQL data structure
@@ -65,8 +68,8 @@ export const useVisualStore = defineStore(
     const namespacePath = ref('');
     const savedSqlQuery = ref(''); // Store last SQL query (deprecated - use warehouseSqlData)
     const isNavigationCollapsed = ref(false); // Navigation tree collapsed state
-    const dismissSearchOnClick = ref(false); // LoQE tree: auto-dismiss search results on click
-    // Pinned objects, shared by the warehouse tree and the LoQE tree, per
+    const dismissSearchOnClick = ref(false); // SQL tree: auto-dismiss search results on click
+    // Pinned objects, shared by the warehouse tree and the SQL tree, per
     // browser. Keyed by project, so one list serves every project without
     // mixing them. Shape: `PinnedObject` in composables/usePinnedObjects.ts.
     const pinnedObjects = ref<PinnedObject[]>([]);
@@ -395,6 +398,43 @@ export const useVisualStore = defineStore(
       }
     }
 
+    /** Where the unpinned tabs start: pinned tabs are always the first ones. */
+    function pinnedCount(tabs: SqlTab[]): number {
+      return tabs.filter((t) => t.pinned).length;
+    }
+
+    /**
+     * Pin or unpin a tab. A pinned tab goes to the end of the pinned group, an
+     * unpinned one to the start of the others, so pinned tabs stay together.
+     */
+    function setSqlTabPinned(warehouseId: string, tabId: string, pinned: boolean) {
+      const data = warehouseSqlData.value[warehouseId];
+      if (!data) return;
+      const from = data.tabs.findIndex((t: SqlTab) => t.id === tabId);
+      if (from === -1 || !!data.tabs[from].pinned === pinned) return;
+      const [tab] = data.tabs.splice(from, 1);
+      const to = pinnedCount(data.tabs);
+      tab.pinned = pinned || undefined;
+      data.tabs.splice(to, 0, tab);
+    }
+
+    /**
+     * Move a tab to another position, kept within its own group: a pinned tab
+     * moves among the pinned ones, any other among the rest.
+     */
+    function moveSqlTab(warehouseId: string, tabId: string, toIndex: number) {
+      const data = warehouseSqlData.value[warehouseId];
+      if (!data) return;
+      const from = data.tabs.findIndex((t: SqlTab) => t.id === tabId);
+      if (from === -1) return;
+      const pinned = pinnedCount(data.tabs);
+      const [lo, hi] = data.tabs[from].pinned ? [0, pinned - 1] : [pinned, data.tabs.length - 1];
+      const to = Math.min(hi, Math.max(lo, toIndex));
+      if (to === from) return;
+      const [tab] = data.tabs.splice(from, 1);
+      data.tabs.splice(to, 0, tab);
+    }
+
     function setActiveSqlTab(warehouseId: string, tabId: string) {
       const data = warehouseSqlData.value[warehouseId];
       if (data && data.tabs.find((t: SqlTab) => t.id === tabId)) {
@@ -556,6 +596,8 @@ export const useVisualStore = defineStore(
       setActiveSqlTab,
       getActiveSqlTab,
       getSqlTabs,
+      setSqlTabPinned,
+      moveSqlTab,
       initializeSqlTabs,
     };
   },
@@ -575,7 +617,7 @@ export const useVisualStore = defineStore(
         const selected = state?.projectSelected;
         if (selected && !selected['project-id']) selected['project-name'] = '';
 
-        // Pins started out LoQE-only under these names; both trees share them now.
+        // Pins started out LoQE-only (the SQL page's old name) under these names; both trees share them now.
         if (state && Array.isArray(state.loqePinnedObjects)) {
           if (!Array.isArray(state.pinnedObjects)) state.pinnedObjects = state.loqePinnedObjects;
           if (typeof state.loqePinnedCollapsed === 'boolean')
@@ -583,6 +625,9 @@ export const useVisualStore = defineStore(
           delete state.loqePinnedObjects;
           delete state.loqePinnedCollapsed;
         }
+
+        // The SQL page's tabs, kept under its old name (LoQE) by older builds.
+        migrateLegacySqlTabs(state, '__sql__');
 
         const trees = state?.warehouseTreeState;
         if (trees && typeof trees === 'object') {

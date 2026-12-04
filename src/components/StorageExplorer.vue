@@ -551,8 +551,8 @@ import VueJsonPretty from 'vue-json-pretty';
 import 'vue-json-pretty/lib/styles.css';
 import { onBeforeRouteLeave } from 'vue-router';
 import { useFunctions } from '../plugins/functions';
-import { useLoQE } from '../composables/useLoQE';
-import { literal, sql, type Sql } from '../composables/loqe/sql';
+import { useSqlEngine } from '../composables/useSqlEngine';
+import { literal, sql, type Sql } from '../composables/sql/sql';
 import {
   useStorageExplorer,
   StorageListError,
@@ -574,7 +574,7 @@ const functions = useFunctions();
 const explorer = useStorageExplorer();
 const { explainMissingCredentials } = useVendedCredentials();
 const appConfig = inject<{ baseUrlPrefix?: string }>('appConfig', {});
-const loqe = useLoQE({ baseUrlPrefix: appConfig.baseUrlPrefix ?? '' });
+const sqlEngine = useSqlEngine({ baseUrlPrefix: appConfig.baseUrlPrefix ?? '' });
 
 interface TreeNode extends StorageEntry {
   depth: number;
@@ -980,12 +980,12 @@ async function openPreview(node: TreeNode) {
       }
       if (ensureExt) {
         try {
-          await loqe.installExtension(ensureExt);
+          await sqlEngine.installExtension(ensureExt);
         } catch {
           /* builtin in this build; ignore */
         }
       }
-      const result: any = await loqe.queryBuffer(
+      const result: any = await sqlEngine.queryBuffer(
         fname,
         bytes,
         sql`SELECT * FROM ${reader} LIMIT 200`,

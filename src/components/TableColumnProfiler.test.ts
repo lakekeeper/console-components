@@ -11,8 +11,8 @@ vi.mock('../plugins/functions', () => ({
   }),
 }));
 
-vi.mock('../composables/useLoQE', () => ({
-  useLoQE: () => ({}),
+vi.mock('../composables/useSqlEngine', () => ({
+  useSqlEngine: () => ({}),
 }));
 
 vi.mock('../stores/user', () => ({
@@ -23,8 +23,8 @@ vi.mock('../stores/visual', () => ({
   useVisualStore: () => ({ themeLight: true, tagsRefresh: 0 }),
 }));
 
-vi.mock('../stores/loqe', () => ({
-  useLoQEStore: () => ({
+vi.mock('../stores/sql', () => ({
+  useSqlStore: () => ({
     clearTableProfiles: vi.fn(),
     getTableProfiles: () => ({}),
   }),

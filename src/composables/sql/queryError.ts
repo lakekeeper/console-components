@@ -4,7 +4,7 @@ import { diagnoseReachability, extractUrl } from '@/common/storageReachability';
  * A query naming a catalog that is not ATTACHed.
  *
  * DuckDB answers this with `Binder Error: Catalog "x" does not exist!`, which is
- * true and useless: in LoQE a catalog is a warehouse, and warehouses attach
+ * true and useless: in SQL a catalog is a warehouse, and warehouses attach
  * lazily — the first few on load, the rest when expanded in the tree. So the
  * reader has done nothing wrong and there is a concrete next step, which the
  * raw message does not mention.
@@ -138,7 +138,7 @@ function catalogRefusal(msg: string, sql?: string): string | null {
 }
 
 /**
- * Every message below replaces text DuckDB produced. Saying so matters: LoQE runs
+ * Every message below replaces text DuckDB produced. Saying so matters: SQL runs
  * DuckDB-WASM in the browser, so a failed scan is reported in DuckDB's words about
  * DuckDB's own configuration — and read as a catalog fault it sends people to
  * inspect Lakekeeper for a problem that is not there. The raw line is kept so the
@@ -186,7 +186,7 @@ function noVendedCredentials(msg: string): string | null {
  *      replaying the old creds).
  * We can't tell them apart from DuckDB's message, so surface both.
  *
- * Extracted from LoQEEngine so it can be unit-tested without importing the
+ * Extracted from SqlEngine so it can be unit-tested without importing the
  * DuckDB-WASM runtime. Pure: (err, msg) → friendly Error or the original err.
  */
 export function friendlyQueryError(
@@ -214,7 +214,7 @@ export function friendlyQueryError(
   if (unvended) return engineError(unvended, msg, err);
 
   if (/\bAzureFileSystem:[^\n]*\bnot implemented\b/i.test(msg)) {
-    return engineError('Azure Data Lake Storage (ADLS) is read-only in LoQE.', msg, err);
+    return engineError('Azure Data Lake Storage (ADLS) is read-only in the SQL editor.', msg, err);
   }
 
   // DuckDB reports a *recognised* httpfs failure with a download/404/CORS message

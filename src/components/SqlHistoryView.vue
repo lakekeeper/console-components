@@ -195,7 +195,7 @@
         <!-- ── A run's details ── -->
         <DetailsSidePanel
           :open="!!selected"
-          storage-key="lakekeeper.loqe.historyDetailsWidth"
+          storage-key="lakekeeper.sql.historyDetailsWidth"
           :default-width="440">
           <div v-if="selected" class="lqh-details">
             <div class="d-flex align-center ga-2 px-3 pt-3">
@@ -308,7 +308,7 @@
                 {{
                   selected.error
                     ? 'No profile: DuckDB writes none for a statement that fails.'
-                    : 'No profile: this run was recorded before LoQE kept profiles, or its profile could not be read (the browser console says why).'
+                    : 'No profile: this run was recorded before SQL kept profiles, or its profile could not be read (the browser console says why).'
                 }}
               </div>
 
@@ -364,8 +364,8 @@
             </div>
             <div v-else class="px-3 py-3 lqh-details-body lqh-details-body--plan">
               <template v-if="plan">
-                <LoQEPlanGraph v-if="detailsTab === 'plan'" :plan="plan" />
-                <LoQEPlanTree
+                <SqlPlanGraph v-if="detailsTab === 'plan'" :plan="plan" />
+                <SqlPlanTree
                   v-else
                   :node="plan"
                   :total-ms="planTotalMs"
@@ -384,7 +384,7 @@
 
       <div class="text-caption text-medium-emphasis px-3 py-2 lqh-footnote">
         Kept in this browser only: the last {{ perTab }} runs of each tab, and
-        {{ maxTotal.toLocaleString() }} in all (LoQE settings).
+        {{ maxTotal.toLocaleString() }} in all (SQL settings).
       </div>
     </div>
 
@@ -425,37 +425,37 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import DetailsSidePanel from './DetailsSidePanel.vue';
-import LoQEPlanTree from './LoQEPlanTree.vue';
-import LoQEPlanGraph from './LoQEPlanGraph.vue';
-import type { LoQEHistoryEntry } from '../composables/loqe/types';
-import type { LoQEPlanNode } from '../composables/loqe/runProfile';
-import { loadPlan } from '../composables/loqe/loqeDb';
+import SqlPlanTree from './SqlPlanTree.vue';
+import SqlPlanGraph from './SqlPlanGraph.vue';
+import type { SqlHistoryEntry } from '../composables/sql/types';
+import type { SqlPlanNode } from '../composables/sql/runProfile';
+import { loadPlan } from '../composables/sql/sqlDb';
 import {
   downloadText,
   runFileName,
   runToSql,
   runsFileName,
   runsToSql,
-} from '../composables/loqe/sqlFile';
-import { useLoQEStore } from '../stores/loqe';
+} from '../composables/sql/sqlFile';
+import { useSqlStore } from '../stores/sql';
 import { useDuckDBSettingsStore } from '../stores/duckdbSettings';
 
 const props = defineProps<{
-  entries: LoQEHistoryEntry[];
+  entries: SqlHistoryEntry[];
   /** Open query tabs, id → name. */
   tabNames: Map<string, string>;
 }>();
 
 const emit = defineEmits<{
   (e: 'goToTab', tabId: string): void;
-  (e: 'openNewTab', entry: LoQEHistoryEntry): void;
+  (e: 'openNewTab', entry: SqlHistoryEntry): void;
   (e: 'replace', sql: string): void;
   (e: 'rename', id: string, name: string): void;
   (e: 'delete', id: string): void;
   (e: 'clear'): void;
 }>();
 
-const store = useLoQEStore();
+const store = useSqlStore();
 const settings = useDuckDBSettingsStore();
 const filters = computed(() => store.historyFilters);
 // Filters saved before the three-way status had none.
@@ -491,8 +491,8 @@ watch(
   },
 );
 
-const tabOpen = (e: LoQEHistoryEntry) => !!e.tabId && props.tabNames.has(e.tabId);
-const tabLabel = (e: LoQEHistoryEntry) =>
+const tabOpen = (e: SqlHistoryEntry) => !!e.tabId && props.tabNames.has(e.tabId);
+const tabLabel = (e: SqlHistoryEntry) =>
   e.tabId ? (props.tabNames.get(e.tabId) ?? 'closed tab') : '—';
 
 const shown = computed(() => {
@@ -529,7 +529,7 @@ const confirmRemove = ref(false);
 const detailsTab = ref<'overview' | 'plan' | 'operators'>('overview');
 
 // ── The selected run's plan, read from IndexedDB ──
-const plan = ref<LoQEPlanNode | null>(null);
+const plan = ref<SqlPlanNode | null>(null);
 const planLoading = ref(false);
 watch(selectedId, async (id) => {
   plan.value = null;
@@ -542,7 +542,7 @@ watch(selectedId, async (id) => {
   }
 });
 
-function walk(n: LoQEPlanNode, visit: (n: LoQEPlanNode) => void) {
+function walk(n: SqlPlanNode, visit: (n: SqlPlanNode) => void) {
   visit(n);
   n.children.forEach((c) => walk(c, visit));
 }
@@ -569,7 +569,7 @@ function bytes(n: number): string {
   return `${v.toFixed(v < 10 ? 1 : 0)} ${units[i]}`;
 }
 
-function statTiles(e: LoQEHistoryEntry) {
+function statTiles(e: SqlHistoryEntry) {
   const s = e.stats!;
   return [
     { label: 'Rows scanned', value: s.rowsScanned.toLocaleString() },
@@ -601,7 +601,7 @@ function closeOnEscape(event: KeyboardEvent) {
 onMounted(() => window.addEventListener('keydown', closeOnEscape));
 onBeforeUnmount(() => window.removeEventListener('keydown', closeOnEscape));
 
-function onRowClick(_event: unknown, row: { item: LoQEHistoryEntry }) {
+function onRowClick(_event: unknown, row: { item: SqlHistoryEntry }) {
   select(row.item);
 }
 
@@ -615,7 +615,7 @@ function closeDetails() {
   selectedId.value = null;
 }
 
-function select(entry: LoQEHistoryEntry) {
+function select(entry: SqlHistoryEntry) {
   if (selectedId.value === entry.id) return closeDetails();
   saveName();
   selectedId.value = entry.id;
@@ -630,7 +630,7 @@ watch(selected, (e, before) => {
 
 // A row opens its details by keyboard as by click: it takes focus, and Enter
 // or Space opens (or closes) them.
-const rowProps = ({ item }: { item: LoQEHistoryEntry }) => ({
+const rowProps = ({ item }: { item: SqlHistoryEntry }) => ({
   class: { 'lqh-row--active': item.id === selectedId.value },
   style: 'cursor: pointer',
   tabindex: 0,
@@ -651,7 +651,7 @@ function saveName() {
   if (name !== (e.name ?? '')) emit('rename', e.id, name);
 }
 
-function remove(e: LoQEHistoryEntry) {
+function remove(e: SqlHistoryEntry) {
   confirmRemove.value = false;
   selectedId.value = null;
   emit('delete', e.id);
@@ -674,7 +674,7 @@ const checkedEntries = computed(() => {
 });
 
 /** One run as a `.sql` file, its name and outcome as a comment header. */
-function download(e: LoQEHistoryEntry) {
+function download(e: SqlHistoryEntry) {
   saveName();
   downloadText(runFileName(e), runToSql(e));
 }

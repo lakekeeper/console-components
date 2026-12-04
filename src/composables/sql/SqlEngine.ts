@@ -1,6 +1,6 @@
 import * as duckdb from '@duckdb/duckdb-wasm';
 import type { AsyncDuckDB } from '@duckdb/duckdb-wasm';
-import type { LoQEConfig, LoQEQueryResult, LoQECatalogConfig, LoQEExtension } from './types';
+import type { SqlConfig, SqlQueryResult, SqlCatalogConfig, SqlExtension } from './types';
 import { ConnectionPool } from './ConnectionPool';
 import { TokenManager } from './TokenManager';
 import { CatalogManager } from './CatalogManager';
@@ -10,7 +10,7 @@ import { createWorkerBootstrap } from './workerBootstrap';
 import { cellReader } from './arrowValue';
 import { ident, join, literal, splitStatements, sql, sqlText, type Sql } from './sql';
 import type { SqlConnection } from './SqlConnection';
-import { parseRunProfile, type LoQERunProfile } from './runProfile';
+import { parseRunProfile, type SqlRunProfile } from './runProfile';
 import type { PooledConnection } from './types';
 
 const QUERY_CANCELLED = 'Query cancelled.';
@@ -87,12 +87,12 @@ function describeError(e: any): string {
 }
 
 /**
- * LoQEEngine — reference-counted singleton that owns the DuckDB WASM
+ * SqlEngine — reference-counted singleton that owns the DuckDB WASM
  * lifecycle including connection pooling, token refresh, and catalog
  * management.
  *
- * Consumers call `LoQEEngine.acquire(config)` to obtain the shared
- * instance (creating it on the first call) and `LoQEEngine.release()`
+ * Consumers call `SqlEngine.acquire(config)` to obtain the shared
+ * instance (creating it on the first call) and `SqlEngine.release()`
  * when they no longer need it. When the last consumer releases, teardown
  * is deferred by a short grace period (see `IDLE_GRACE_MS`) so the engine
  * stays warm across preview open/close and table-to-table navigation — the
@@ -101,12 +101,12 @@ function describeError(e: any): string {
  *
  * This class has **no Vue dependency** so it can be unit-tested outside
  * of a component tree. The Vue-specific wiring (watchers, lifecycle
- * hooks, Pinia) lives in `useLoQE`.
+ * hooks, Pinia) lives in `useSqlEngine`.
  */
-export class LoQEEngine {
+export class SqlEngine {
   // ── Singleton bookkeeping ───────────────────────────────────────────
 
-  private static instance: LoQEEngine | null = null;
+  private static instance: SqlEngine | null = null;
   private static refCount = 0;
   /** Pending deferred-teardown timer armed by `release`; see `IDLE_GRACE_MS`. */
   private static idleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -114,61 +114,61 @@ export class LoQEEngine {
    * Grace period before an idle (refCount 0) engine is torn down. Keeps DuckDB
    * warm across preview open/close and navigation so the WASM isn't re-fetched
    * or re-instantiated and extensions aren't reloaded on every preview; still
-   * frees memory once the user leaves LoQE for longer than this.
+   * frees memory once the user leaves SQL for longer than this.
    */
   private static readonly IDLE_GRACE_MS = 60_000;
 
   /**
    * The live engine, if one exists — for callers that outlive any single consumer
-   * (the project-switch watcher in `useLoQE`) and must not keep a torn-down
+   * (the project-switch watcher in `useSqlEngine`) and must not keep a torn-down
    * instance alive or resurrect one.
    */
-  static get current(): LoQEEngine | null {
-    return LoQEEngine.instance;
+  static get current(): SqlEngine | null {
+    return SqlEngine.instance;
   }
 
-  static acquire(config: LoQEConfig): LoQEEngine {
+  static acquire(config: SqlConfig): SqlEngine {
     // A consumer reappeared before the grace period elapsed — cancel teardown
     // and reuse the warm instance as-is.
-    if (LoQEEngine.idleTimer !== null) {
-      clearTimeout(LoQEEngine.idleTimer);
-      LoQEEngine.idleTimer = null;
+    if (SqlEngine.idleTimer !== null) {
+      clearTimeout(SqlEngine.idleTimer);
+      SqlEngine.idleTimer = null;
     }
-    if (!LoQEEngine.instance) {
-      LoQEEngine.instance = new LoQEEngine(config);
+    if (!SqlEngine.instance) {
+      SqlEngine.instance = new SqlEngine(config);
     }
-    LoQEEngine.refCount++;
-    return LoQEEngine.instance;
+    SqlEngine.refCount++;
+    return SqlEngine.instance;
   }
 
   static release(): void {
-    LoQEEngine.refCount--;
-    if (LoQEEngine.refCount > 0) return;
-    LoQEEngine.refCount = 0;
+    SqlEngine.refCount--;
+    if (SqlEngine.refCount > 0) return;
+    SqlEngine.refCount = 0;
     // Defer teardown: if another consumer acquires within the grace window
     // (e.g. opening the next preview), `acquire` cancels this and reuses the
     // already-initialized engine, so `initialize()` short-circuits.
-    if (LoQEEngine.instance && LoQEEngine.idleTimer === null) {
-      LoQEEngine.idleTimer = setTimeout(() => {
-        LoQEEngine.idleTimer = null;
-        if (LoQEEngine.refCount <= 0 && LoQEEngine.instance) {
-          LoQEEngine.instance.destroy();
-          LoQEEngine.instance = null;
+    if (SqlEngine.instance && SqlEngine.idleTimer === null) {
+      SqlEngine.idleTimer = setTimeout(() => {
+        SqlEngine.idleTimer = null;
+        if (SqlEngine.refCount <= 0 && SqlEngine.instance) {
+          SqlEngine.instance.destroy();
+          SqlEngine.instance = null;
         }
-      }, LoQEEngine.IDLE_GRACE_MS);
+      }, SqlEngine.IDLE_GRACE_MS);
     }
   }
 
   /** Immediately destroy regardless of outstanding references. */
   static forceDestroy(): void {
-    if (LoQEEngine.idleTimer !== null) {
-      clearTimeout(LoQEEngine.idleTimer);
-      LoQEEngine.idleTimer = null;
+    if (SqlEngine.idleTimer !== null) {
+      clearTimeout(SqlEngine.idleTimer);
+      SqlEngine.idleTimer = null;
     }
-    if (LoQEEngine.instance) {
-      LoQEEngine.instance.destroy();
-      LoQEEngine.instance = null;
-      LoQEEngine.refCount = 0;
+    if (SqlEngine.instance) {
+      SqlEngine.instance.destroy();
+      SqlEngine.instance = null;
+      SqlEngine.refCount = 0;
     }
   }
 
@@ -176,7 +176,7 @@ export class LoQEEngine {
 
   private db: AsyncDuckDB | null = null;
   private worker: Worker | null = null;
-  private config: LoQEConfig;
+  private config: SqlConfig;
   private _isInitialized = false;
   private _isInitializing = false;
   private initPromise: Promise<void> | null = null;
@@ -195,7 +195,7 @@ export class LoQEEngine {
   readonly tokens = new TokenManager();
   readonly catalogs = new CatalogManager(this.tokens);
 
-  private constructor(config: LoQEConfig) {
+  private constructor(config: SqlConfig) {
     this.config = config;
   }
 
@@ -208,7 +208,7 @@ export class LoQEEngine {
     return this._isInitializing;
   }
   get pool(): ConnectionPool {
-    if (!this._pool) throw new Error('[LoQE] Engine not initialised — no pool');
+    if (!this._pool) throw new Error('[SQL] Engine not initialised — no pool');
     return this._pool;
   }
 
@@ -270,7 +270,7 @@ export class LoQEEngine {
       this.worker = new Worker(blobUrl);
       URL.revokeObjectURL(blobUrl);
 
-      this.worker.onerror = (e) => console.error('[LoQE] Worker error:', e);
+      this.worker.onerror = (e) => console.error('[SQL] Worker error:', e);
 
       // 3. Instantiate DuckDB
       this.db = new duckdb.AsyncDuckDB(logger, this.worker);
@@ -307,12 +307,12 @@ export class LoQEEngine {
                 sql`SET autoinstall_extension_repository = ${literal(repo)}`,
               );
             } catch (e) {
-              console.debug('[LoQE] autoinstall_extension_repository not supported', e);
+              console.debug('[SQL] autoinstall_extension_repository not supported', e);
             }
           } catch (e) {
             // A malformed/unsupported repo setting must not fail the whole engine;
             // extensions would just fall back to their default resolution.
-            console.warn('[LoQE] Failed to pin extension repository', e);
+            console.warn('[SQL] Failed to pin extension repository', e);
           } finally {
             this._pool.release(conn);
           }
@@ -326,9 +326,9 @@ export class LoQEEngine {
       this.catalogs.initialize(this.db);
 
       this._isInitialized = true;
-      console.info('%c[LoQE] engine ready', 'color:#1976d2');
+      console.info('%c[SQL] engine ready', 'color:#1976d2');
     } catch (e) {
-      console.error('[LoQE] Initialisation failed:', e);
+      console.error('[SQL] Initialisation failed:', e);
       throw e;
     } finally {
       this._isInitializing = false;
@@ -349,7 +349,7 @@ export class LoQEEngine {
    * (default: the "Max result rows" setting); memory and timeout checks apply
    * either way.
    */
-  async query(statement: Sql, options: { maxRows?: number } = {}): Promise<LoQEQueryResult> {
+  async query(statement: Sql, options: { maxRows?: number } = {}): Promise<SqlQueryResult> {
     if (!this._isInitialized || !this._pool) {
       await this.initialize();
     }
@@ -423,7 +423,7 @@ export class LoQEEngine {
         if (this._cancelRequested) throw new Error(QUERY_CANCELLED);
         // Log the failing statement and the FULL error — DuckDB's `.message` is
         // often empty (e.g. "Invalid Configuration Error:"), so dump everything.
-        console.error(`[LoQE] query FAILED on SQL:\n${statement}\n`, describeError(err));
+        console.error(`[SQL] query FAILED on SQL:\n${statement}\n`, describeError(err));
         const msg = String(err?.message ?? err);
 
         // Retry A: DuckDB can't serialize VARIANT (and a few other types) to Arrow
@@ -493,7 +493,7 @@ export class LoQEEngine {
       this._activeConnection = null;
       if (profileFile) this.db?.dropFile(profileFile).catch(() => {});
       if (stuck) {
-        console.warn('[LoQE] a timed-out query did not stop; its connection is retired');
+        console.warn('[SQL] a timed-out query did not stop; its connection is retired');
         this.pool.discard(pooled);
       } else {
         this.pool.release(pooled);
@@ -523,12 +523,12 @@ export class LoQEEngine {
         this._profiled.set(conn, true);
       }
       if (!this._profiled.get(conn)) return null;
-      const file = `loqe-profile-${++this._profileSeq}.json`;
+      const file = `sql-profile-${++this._profileSeq}.json`;
       await this.db!.registerEmptyFileBuffer(file);
       await conn.query(sql`SET profiling_output = ${literal(file)}`);
       return file;
     } catch (e) {
-      console.warn('[LoQE] profiling unavailable:', describeError(e));
+      console.warn('[SQL] profiling unavailable:', describeError(e));
       return null;
     }
   }
@@ -538,16 +538,16 @@ export class LoQEEngine {
    * statement writes none, which leaves the setup statement's profile in the
    * file: one naming another statement is dropped rather than shown as this run's.
    */
-  private async readProfile(file: string, statement: string): Promise<LoQERunProfile | null> {
+  private async readProfile(file: string, statement: string): Promise<SqlRunProfile | null> {
     try {
       const bytes = await this.db!.copyFileToBuffer(file);
       const profile = parseRunProfile(new TextDecoder().decode(bytes));
       if (!profile) {
-        console.info('[LoQE] no profile for this run: DuckDB wrote none, or not as JSON');
+        console.info('[SQL] no profile for this run: DuckDB wrote none, or not as JSON');
         return null;
       }
       if (profile.queryName.trim() !== statement.trim()) {
-        console.info('[LoQE] profile dropped: it is of another statement', {
+        console.info('[SQL] profile dropped: it is of another statement', {
           ran: statement.slice(0, 120),
           profiled: profile.queryName.slice(0, 120),
         });
@@ -555,7 +555,7 @@ export class LoQEEngine {
       }
       return profile;
     } catch (e) {
-      console.info('[LoQE] profile unreadable:', describeError(e));
+      console.info('[SQL] profile unreadable:', describeError(e));
       return null;
     }
   }
@@ -611,7 +611,7 @@ export class LoQEEngine {
     }
     if (!hasVariant) return null;
 
-    return sql`SELECT ${join(projection)} FROM (${single}\n) AS _loqe_arrow_safe`;
+    return sql`SELECT ${join(projection)} FROM (${single}\n) AS _sql_arrow_safe`;
   }
 
   // ── Extension management ────────────────────────────────────────────
@@ -668,7 +668,7 @@ export class LoQEEngine {
       : null;
 
     console.log(
-      `[LoQE] freeMemory: closed ${closed} idle connections, ` +
+      `[SQL] freeMemory: closed ${closed} idle connections, ` +
         `memory ${beforeMB ?? '?'}→${afterMB ?? '?'} MB`,
     );
 
@@ -676,7 +676,7 @@ export class LoQEEngine {
   }
 
   async installExtension(name: string): Promise<void> {
-    if (!this._isInitialized) throw new Error('[LoQE] Not initialised');
+    if (!this._isInitialized) throw new Error('[SQL] Not initialised');
 
     const pooled = await this.pool.acquire();
     try {
@@ -690,7 +690,7 @@ export class LoQEEngine {
         await pooled.connection.query(sql`LOAD ${ident(name)}`);
       } catch (loadErr) {
         console.warn(
-          `[LoQE] LOAD ${name} not builtin; falling back to INSTALL from repo\n`,
+          `[SQL] LOAD ${name} not builtin; falling back to INSTALL from repo\n`,
           describeError(loadErr),
         );
         const settingsStore = useDuckDBSettingsStore();
@@ -722,12 +722,12 @@ export class LoQEEngine {
       try {
         await this.installExtension(ext);
       } catch (e) {
-        console.warn(`[LoQE] Skipped extension "${ext}":`, e);
+        console.warn(`[SQL] Skipped extension "${ext}":`, e);
       }
     }
   }
 
-  async getInstalledExtensions(): Promise<LoQEExtension[]> {
+  async getInstalledExtensions(): Promise<SqlExtension[]> {
     if (!this._isInitialized) return [];
 
     const result = await this.query(
@@ -748,8 +748,8 @@ export class LoQEEngine {
    * Install httpfs + iceberg if needed, then attach an Iceberg REST
    * catalog via `CatalogManager`.
    */
-  async attachCatalog(config: LoQECatalogConfig): Promise<void> {
-    if (!this._isInitialized) throw new Error('[LoQE] Not initialised');
+  async attachCatalog(config: SqlCatalogConfig): Promise<void> {
+    if (!this._isInitialized) throw new Error('[SQL] Not initialised');
 
     // Ensure required extensions are loaded BEFORE iceberg. The modern iceberg
     // reader depends on avro (manifests) and parquet (data files) and will
@@ -774,7 +774,7 @@ export class LoQEEngine {
       try {
         await this.installExtension('azure_wasm');
       } catch (e) {
-        console.warn('[LoQE] azure_wasm unavailable — ADLS warehouses will not be readable', e);
+        console.warn('[SQL] azure_wasm unavailable — ADLS warehouses will not be readable', e);
       }
     }
 
@@ -804,7 +804,7 @@ export class LoQEEngine {
 
   /** Make `bytes` readable by queries as the file `name`, e.g. `read_avro('name')`. */
   async registerFileBuffer(name: string, bytes: Uint8Array): Promise<void> {
-    if (!this.db) throw new Error('[LoQE] Not initialised');
+    if (!this.db) throw new Error('[SQL] Not initialised');
     await this.db.registerFileBuffer(name, bytes);
   }
 

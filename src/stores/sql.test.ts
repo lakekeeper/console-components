@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
-import { useLoQEStore } from './loqe';
+import { useSqlStore } from './sql';
 import { useDuckDBSettingsStore } from './duckdbSettings';
 import { nextTick } from 'vue';
 
@@ -13,11 +13,11 @@ const entry = (id: string, tabId?: string) => ({
   ...(tabId ? { tabId } : {}),
 });
 
-describe('LoQE query history per tab', () => {
+describe('SQL query history per tab', () => {
   beforeEach(() => setActivePinia(createPinia()));
 
   it('lists one tab’s runs, newest first', () => {
-    const store = useLoQEStore();
+    const store = useSqlStore();
     store.addHistoryEntry(entry('1', 'a'));
     store.addHistoryEntry(entry('2', 'b'));
     store.addHistoryEntry(entry('3', 'a'));
@@ -25,7 +25,7 @@ describe('LoQE query history per tab', () => {
   });
 
   it('keeps 50 runs per tab without touching other tabs', () => {
-    const store = useLoQEStore();
+    const store = useSqlStore();
     store.addHistoryEntry(entry('other', 'b'));
     store.addHistoryEntry(entry('untabbed'));
     for (let i = 0; i < 60; i++) store.addHistoryEntry(entry(`a${i}`, 'a'));
@@ -38,7 +38,7 @@ describe('LoQE query history per tab', () => {
   });
 
   it('follows the runs-per-tab setting and trims when it is lowered', async () => {
-    const store = useLoQEStore();
+    const store = useSqlStore();
     const settings = useDuckDBSettingsStore();
     settings.historyPerTab = 10;
     for (let i = 0; i < 15; i++) store.addHistoryEntry(entry(`a${i}`, 'a'));
@@ -49,7 +49,7 @@ describe('LoQE query history per tab', () => {
   });
 
   it('names a run, clears an empty name, and removes one run', () => {
-    const store = useLoQEStore();
+    const store = useSqlStore();
     store.addHistoryEntry(entry('1', 'a'));
     store.addHistoryEntry(entry('2', 'a'));
     store.renameHistoryEntry('1', '  Daily count ');
@@ -61,7 +61,7 @@ describe('LoQE query history per tab', () => {
   });
 
   it('keeps the newest runs in all, up to the overall setting', async () => {
-    const store = useLoQEStore();
+    const store = useSqlStore();
     const settings = useDuckDBSettingsStore();
     settings.historyMax = 200;
     for (let i = 0; i < 250; i++) store.addHistoryEntry(entry(`r${i}`, `tab${i % 10}`));
@@ -78,7 +78,7 @@ describe('LoQE query history per tab', () => {
   });
 
   it('applies the overall limit on its own, even below the per-tab limit', () => {
-    const store = useLoQEStore();
+    const store = useSqlStore();
     const settings = useDuckDBSettingsStore();
     settings.historyPerTab = 1000;
     settings.historyMax = 200;

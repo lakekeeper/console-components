@@ -46,7 +46,7 @@
 import { ref, reactive, watch, onMounted, computed, inject, useSlots, nextTick } from 'vue';
 import { useFunctions } from '@/plugins/functions';
 import { useVisualStore } from '@/stores/visual';
-import { useLoQE } from '@/composables/useLoQE';
+import { useSqlEngine } from '@/composables/useSqlEngine';
 import { storageProviderIcon } from '@/common/storageIcon';
 import type { IdentityChip } from '@/common/interfaces';
 import EntityIdentityRow from './EntityIdentityRow.vue';
@@ -86,7 +86,7 @@ async function reloadAfterSave() {
   visual.warehouseChanged(props.warehouseId);
 }
 const appConfig = inject<{ baseUrlPrefix?: string }>('appConfig', {});
-const loqe = useLoQE({ baseUrlPrefix: appConfig.baseUrlPrefix ?? '' });
+const sqlEngine = useSqlEngine({ baseUrlPrefix: appConfig.baseUrlPrefix ?? '' });
 const processStatus = ref('starting');
 // Why the configuration is not shown, when it is not.
 const readError = ref('');
@@ -218,7 +218,7 @@ async function renameWarehouse(name: string) {
       // one extra /catalog/v1/config request until next reload —
       // not worth bugging the user with a follow-up error snackbar.
       try {
-        await loqe.detachCatalog(previousName);
+        await sqlEngine.detachCatalog(previousName);
       } catch (e) {
         logError(`WarehouseHeader.renameWarehouse.detach(${previousName})`, e);
       }
