@@ -19,10 +19,18 @@ import { LEGACY_SQL_DB_NAME } from '../../stores/legacyStorage';
  */
 
 const DB_NAME = 'lakekeeper-sql';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const RUNS = 'runs';
 const PLANS = 'plans';
+/** Bookkeeping that clearing history must not touch (version 3). */
+const META = 'meta';
+const LEGACY_MOVED = 'legacyMoved';
 type StoreName = typeof RUNS | typeof PLANS;
+
+/** The old build opened its database at version 2; we open it one above. */
+const LEGACY_EXCLUSIVE_VERSION = 3;
+/** How long a load waits for the old database before going on without it. */
+const LEGACY_WAIT_MS = 3000;
 
 let opening: Promise<IDBDatabase | null> | null = null;
 
@@ -35,77 +43,125 @@ function open(): Promise<IDBDatabase | null> {
   return opening;
 }
 
+type LegacyRecords = { runs: unknown[]; plans: [IDBValidKey, unknown][] };
+
 /**
- * The database older builds kept under the SQL page's old name (LoQE), or null
- * when there is none: opened without a version, a missing database fires
- * `upgradeneeded`, and aborting that leaves nothing created.
+ * Read the database older builds kept under the SQL page's old name (LoQE).
+ *
+ * Opened one version above the old build's, so the browser runs our upgrade
+ * only once every other connection — a tab still on the old build — has
+ * closed: nothing can write to it while we read. The upgrade is then aborted,
+ * leaving the database as it was (or, when there was none, not creating one).
+ *
+ * Resolves to the records, to `'none'` when there is no old database, or to
+ * null when it could not be read now (blocked by an old tab, too slow, an
+ * error): the move is retried on the next load. A late upgrade after we gave
+ * up is aborted without reading.
  */
-function openLegacy(): Promise<IDBDatabase | null> {
+function readLegacy(): Promise<LegacyRecords | 'none' | null> {
   return new Promise((resolve) => {
+    let settled = false;
+    const settle = (v: LegacyRecords | 'none' | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(v);
+    };
+    const timer = setTimeout(() => settle(null), LEGACY_WAIT_MS);
     try {
-      const req = indexedDB.open(LEGACY_SQL_DB_NAME);
-      req.onupgradeneeded = () => req.transaction?.abort();
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
-      req.onblocked = () => resolve(null);
+      const req = indexedDB.open(LEGACY_SQL_DB_NAME, LEGACY_EXCLUSIVE_VERSION);
+      req.onblocked = () => settle(null);
+      req.onupgradeneeded = (e) => {
+        const tx = req.transaction!;
+        if (settled) return tx.abort();
+        if (e.oldVersion === 0) {
+          tx.abort();
+          return settle('none');
+        }
+        const db = req.result;
+        const out: LegacyRecords = { runs: [], plans: [] };
+        const reads: IDBRequest[] = [];
+        if (db.objectStoreNames.contains(RUNS)) {
+          const r = tx.objectStore(RUNS).getAll();
+          r.onsuccess = () => (out.runs = r.result);
+          reads.push(r);
+        }
+        if (db.objectStoreNames.contains(PLANS)) {
+          const keys = tx.objectStore(PLANS).getAllKeys();
+          const values = tx.objectStore(PLANS).getAll();
+          values.onsuccess = () => (out.plans = keys.result.map((k, i) => [k, values.result[i]]));
+          reads.push(keys, values);
+        }
+        // Requests complete in order: once the last one has, all have.
+        const done = () => {
+          tx.abort();
+          settle(out);
+        };
+        if (reads.length) reads[reads.length - 1].addEventListener('success', done);
+        else done();
+      };
+      // Reached only if the database is already above our version: nothing
+      // of ours to read there.
+      req.onsuccess = () => {
+        req.result.close();
+        settle(null);
+      };
+      // Our own abort lands here too, after settling.
+      req.onerror = () => settle(null);
     } catch {
-      resolve(null);
+      settle(null);
     }
   });
 }
 
 /**
- * Copy the old database's runs and plans into this one, in one transaction,
- * and delete the old database only once that has committed. Interrupted, it
- * runs again on the next load; `put` makes a second copy harmless.
+ * Copy the old database's runs and plans into this one and mark the move done
+ * in the same transaction, then delete the old database. The mark lives in
+ * `meta`, which clearing history leaves alone: once it is set the copy never
+ * runs again, so history cleared later cannot come back from an old database
+ * whose delete has not gone through yet.
  */
 async function moveLegacyDb(db: IDBDatabase): Promise<void> {
-  const legacy = await openLegacy();
-  if (!legacy) return;
-  try {
-    const stores = [RUNS, PLANS].filter((s) => legacy.objectStoreNames.contains(s));
-    const read = await new Promise<{ runs: unknown[]; plans: [IDBValidKey, unknown][] } | null>(
-      (resolve) => {
-        if (!stores.length) return resolve({ runs: [], plans: [] });
-        try {
-          const tx = legacy.transaction(stores, 'readonly');
-          const out = { runs: [] as unknown[], plans: [] as [IDBValidKey, unknown][] };
-          if (stores.includes(RUNS)) {
-            const r = tx.objectStore(RUNS).getAll();
-            r.onsuccess = () => (out.runs = r.result);
-          }
-          if (stores.includes(PLANS)) {
-            const keys = tx.objectStore(PLANS).getAllKeys();
-            const values = tx.objectStore(PLANS).getAll();
-            values.onsuccess = () => (out.plans = keys.result.map((k, i) => [k, values.result[i]]));
-          }
-          tx.oncomplete = () => resolve(out);
-          tx.onerror = () => resolve(null);
-          tx.onabort = () => resolve(null);
-        } catch {
-          resolve(null);
-        }
-      },
-    );
-    if (!read) return;
-    const written = await new Promise<boolean>((resolve) => {
-      try {
-        const tx = db.transaction([RUNS, PLANS], 'readwrite');
+  const moved = await new Promise<boolean>((resolve) => {
+    try {
+      const r = db.transaction(META, 'readonly').objectStore(META).get(LEGACY_MOVED);
+      r.onsuccess = () => resolve(r.result === true);
+      r.onerror = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+  if (moved) return deleteLegacyDb();
+  const read = await readLegacy();
+  if (!read) return;
+  const written = await new Promise<boolean>((resolve) => {
+    try {
+      const tx = db.transaction([RUNS, PLANS, META], 'readwrite');
+      if (read !== 'none') {
         for (const run of read.runs) tx.objectStore(RUNS).put(run);
         for (const [key, plan] of read.plans) tx.objectStore(PLANS).put(plan, key);
-        tx.oncomplete = () => resolve(true);
-        tx.onerror = () => resolve(false);
-        tx.onabort = () => resolve(false);
-      } catch {
-        resolve(false);
       }
-    });
-    legacy.close();
-    // Not awaited: a tab still on an older build keeps it open, and the delete
-    // waits for that tab; until then its new runs are copied on the next load.
-    if (written) indexedDB.deleteDatabase(LEGACY_SQL_DB_NAME);
+      tx.objectStore(META).put(true, LEGACY_MOVED);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+  if (written && read !== 'none') deleteLegacyDb();
+}
+
+/**
+ * Not awaited, and harmless when the database is gone. Should a tab on the old
+ * build hold it open, the delete waits for that tab; current history never
+ * waits on it.
+ */
+function deleteLegacyDb(): void {
+  try {
+    indexedDB.deleteDatabase(LEGACY_SQL_DB_NAME);
   } catch {
-    legacy.close();
+    // Best effort: tried again on the next load.
   }
 }
 
@@ -115,9 +171,10 @@ function openCurrent(): Promise<IDBDatabase | null> {
       const req = indexedDB.open(DB_NAME, DB_VERSION);
       req.onupgradeneeded = () => {
         const db = req.result;
-        // Version 1 had plans only.
+        // Version 1 had plans only; version 3 added meta.
         if (!db.objectStoreNames.contains(PLANS)) db.createObjectStore(PLANS);
         if (!db.objectStoreNames.contains(RUNS)) db.createObjectStore(RUNS, { keyPath: 'id' });
+        if (!db.objectStoreNames.contains(META)) db.createObjectStore(META);
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => resolve(null);
