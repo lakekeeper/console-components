@@ -2,7 +2,7 @@ import { ref, shallowRef } from 'vue';
 import { useFunctions } from '@/plugins/functions';
 import { useStorageExplorer, parseLocation } from '@/composables/useStorageExplorer';
 import type { StorageLoadResult } from '@/composables/useStorageExplorer';
-import { ident, join, literal, sql, type Sql } from '@/composables/loqe/sql';
+import { ident, join, literal, sql, type Sql } from '@/composables/sql/sql';
 
 /**
  * Per-column facts read from the table's own manifests.
@@ -39,7 +39,7 @@ export type ManifestStats = {
   columns: Map<number, ManifestColumnStats>;
 };
 
-type Loqe = {
+type SqlEngineLike = {
   initialize: () => Promise<void>;
   query: (statement: Sql) => Promise<{ rows: any[][] }>;
   engine: {
@@ -59,7 +59,7 @@ type Loqe = {
  * the bytes, which also means the manifests are read the same way on S3, ADLS
  * and GCS.
  */
-export function useTableManifestStats(loqe: Loqe) {
+export function useTableManifestStats(sqlEngine: SqlEngineLike) {
   const functions = useFunctions();
   const explorer = useStorageExplorer();
 
@@ -105,7 +105,7 @@ export function useTableManifestStats(loqe: Loqe) {
 
   async function registerAvro(res: StorageLoadResult, uri: string, name: string): Promise<string> {
     const bytes = await explorer.getObject(res, objectKey(uri));
-    await loqe.engine.registerFileBuffer(name, bytes);
+    await sqlEngine.engine.registerFileBuffer(name, bytes);
     return name;
   }
 
@@ -117,7 +117,9 @@ export function useTableManifestStats(loqe: Loqe) {
   async function describeManifest(
     name: string,
   ): Promise<{ top: Set<string>; dataFile: Set<string> }> {
-    const described = await loqe.query(sql`DESCRIBE SELECT * FROM read_avro(${literal(name)})`);
+    const described = await sqlEngine.query(
+      sql`DESCRIBE SELECT * FROM read_avro(${literal(name)})`,
+    );
     const top = new Set<string>();
     let dataFileType = '';
     for (const row of described.rows) {
@@ -162,12 +164,12 @@ export function useTableManifestStats(loqe: Loqe) {
         throw new Error(`Storage scheme of ${res.location} is not supported here`);
       }
 
-      await loqe.initialize();
+      await sqlEngine.initialize();
 
       const listName = `lk_${token}_manifest_list.avro`;
       registered.push(await registerAvro(res, listUri, listName));
 
-      const listResult = await loqe.query(
+      const listResult = await sqlEngine.query(
         sql`SELECT manifest_path FROM read_avro(${literal(listName)})`,
       );
       const manifestUris = listResult.rows
@@ -222,13 +224,13 @@ export function useTableManifestStats(loqe: Loqe) {
         `;
 
         if (shape.dataFile.has('record_count')) {
-          const totals = await loqe.query(sql`
+          const totals = await sqlEngine.query(sql`
             SELECT coalesce(sum(data_file.record_count), 0), count(*) FROM (${live})
           `);
           recordCount += Number(totals.rows[0]?.[0] ?? 0);
           dataFileCount += Number(totals.rows[0]?.[1] ?? 0);
         } else {
-          const totals = await loqe.query(sql`SELECT count(*) FROM (${live})`);
+          const totals = await sqlEngine.query(sql`SELECT count(*) FROM (${live})`);
           dataFileCount += Number(totals.rows[0]?.[0] ?? 0);
         }
 
@@ -251,7 +253,7 @@ export function useTableManifestStats(loqe: Loqe) {
           );
         if (!parts.length) continue;
 
-        const perColumn = await loqe.query(sql`
+        const perColumn = await sqlEngine.query(sql`
           WITH live AS (${live})
           ${join(parts, sql` UNION ALL `)}
         `);
@@ -284,7 +286,7 @@ export function useTableManifestStats(loqe: Loqe) {
     } finally {
       // The buffers are the manifests themselves; leaving them registered would
       // also leave a stale answer behind after the next commit.
-      await Promise.all(registered.map((name) => loqe.engine.dropFile(name).catch(() => {})));
+      await Promise.all(registered.map((name) => sqlEngine.engine.dropFile(name).catch(() => {})));
       if (token === runToken) loading.value = false;
     }
   }

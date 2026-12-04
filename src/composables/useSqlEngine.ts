@@ -1,18 +1,13 @@
 import { ref, computed, watch, effectScope, onBeforeUnmount, type Ref } from 'vue';
-import { LoQEEngine } from './loqe/LoQEEngine';
-import type {
-  LoQEConfig,
-  LoQEQueryResult,
-  LoQECatalogConfig,
-  SqlCompletionItem,
-} from './loqe/types';
-import { useLoQEStore } from '../stores/loqe';
+import { SqlEngine } from './sql/SqlEngine';
+import type { SqlConfig, SqlQueryResult, SqlCatalogConfig, SqlCompletionItem } from './sql/types';
+import { useSqlStore } from '../stores/sql';
 import { useUserStore } from '../stores/user';
 import { useVisualStore } from '../stores/visual';
-import { persistedCatalogKey } from './loqe/catalogIdentity';
-import { ident, literal, sql, sqlText, type Sql } from './loqe/sql';
-import type { SqlConnection } from './loqe/SqlConnection';
-import { savePlan } from './loqe/loqeDb';
+import { persistedCatalogKey } from './sql/catalogIdentity';
+import { ident, literal, sql, sqlText, type Sql } from './sql/sql';
+import type { SqlConnection } from './sql/SqlConnection';
+import { savePlan } from './sql/sqlDb';
 
 // ── DuckDB error rewriting ────────────────────────────────────────────
 
@@ -81,25 +76,25 @@ function humanizeDuckDBError(raw: string): string {
 }
 
 /**
- * `useLoQE` — the primary Vue composable for the LoQE local query engine.
+ * `useSqlEngine` — the primary Vue composable for the SQL local query engine.
  *
- * Manages a reference-counted singleton `LoQEEngine`, wires up Vue
+ * Manages a reference-counted singleton `SqlEngine`, wires up Vue
  * watchers for token refresh, and delegates persistence to the
- * `useLoQEStore` Pinia store.
+ * `useSqlStore` Pinia store.
  *
- * All DuckDB usage is consolidated through LoQE — the old `useDuckDB`
+ * All DuckDB usage is consolidated through SQL — the old `useDuckDB`
  * and `useIcebergDuckDB` composables have been removed.
  */
 /**
  * Owns the page-wide project-switch watcher (see below). Detached, so the watcher
- * is not collected with whichever component happened to call `useLoQE` first.
+ * is not collected with whichever component happened to call `useSqlEngine` first.
  */
 const projectWatchScope = effectScope(true);
 let projectWatchStarted = false;
 
-export function useLoQE(config: LoQEConfig) {
-  const engine = LoQEEngine.acquire(config);
-  const store = useLoQEStore();
+export function useSqlEngine(config: SqlConfig) {
+  const engine = SqlEngine.acquire(config);
+  const store = useSqlStore();
   const userStore = useUserStore();
   const visualStore = useVisualStore();
 
@@ -108,7 +103,7 @@ export function useLoQE(config: LoQEConfig) {
   const isInitialized = ref(engine.isInitialized);
   const isInitializing = ref(false);
   const error: Ref<string | null> = ref(null);
-  const lastResult: Ref<LoQEQueryResult | null> = ref(null);
+  const lastResult: Ref<SqlQueryResult | null> = ref(null);
   const isQuerying = ref(false);
 
   // Promise dedup — prevents concurrent callers from each running their
@@ -145,7 +140,7 @@ export function useLoQE(config: LoQEConfig) {
   // catalogs so a query can never resolve against the wrong warehouse.
   //
   // Registered once per page, not per caller, and never stopped: switching project
-  // routes to Home, which unmounts every LoQE view, so a watcher owned by a
+  // routes to Home, which unmounts every SQL view, so a watcher owned by a
   // component would be disposed before — or instead of — doing this. The engine it
   // cleans up is a singleton that outlives those components.
   if (!projectWatchStarted) {
@@ -154,12 +149,12 @@ export function useLoQE(config: LoQEConfig) {
       watch(
         () => visualStore.projectSelected['project-id'],
         async (projectId) => {
-          const live = LoQEEngine.current;
+          const live = SqlEngine.current;
           if (!live?.isInitialized) return;
           try {
             await live.catalogs.detachForeignCatalogs(projectId || undefined);
           } catch (e) {
-            console.error('[LoQE] Failed to detach catalogs of the previous project:', e);
+            console.error('[SQL] Failed to detach catalogs of the previous project:', e);
           }
         },
       ),
@@ -178,7 +173,7 @@ export function useLoQE(config: LoQEConfig) {
           // token.  refreshAllCatalogs handles secret + catalog.
           await engine.catalogs.refreshAllCatalogs(newToken);
         } catch (e) {
-          console.error('[LoQE] Token refresh failed:', e);
+          console.error('[SQL] Token refresh failed:', e);
         }
 
         // Restore any persisted catalogs that aren't yet attached.
@@ -218,7 +213,7 @@ export function useLoQE(config: LoQEConfig) {
     results.forEach((result, idx) => {
       const cat = missing[idx];
       if (result.status === 'rejected') {
-        console.warn(`[LoQE] Failed to restore catalog "${cat.catalogName}":`, result.reason);
+        console.warn(`[SQL] Failed to restore catalog "${cat.catalogName}":`, result.reason);
         store.removeCatalog(persistedCatalogKey(cat.projectId, cat.catalogName));
       }
     });
@@ -266,7 +261,7 @@ export function useLoQE(config: LoQEConfig) {
           const cat = persistedCatalogs[idx];
           if (result.status === 'rejected') {
             console.warn(
-              `[LoQE] Failed to restore catalog "${cat.catalogName}" (will retry when token refreshes):`,
+              `[SQL] Failed to restore catalog "${cat.catalogName}" (will retry when token refreshes):`,
               result.reason,
             );
           }
@@ -275,7 +270,7 @@ export function useLoQE(config: LoQEConfig) {
 
       isInitialized.value = true;
     } catch (e) {
-      error.value = e instanceof Error ? e.message : 'Failed to initialise LoQE';
+      error.value = e instanceof Error ? e.message : 'Failed to initialise the SQL engine';
       // Allow retry on next call
       composableInitPromise = null;
       throw e;
@@ -291,7 +286,7 @@ export function useLoQE(config: LoQEConfig) {
   async function query(
     statement: Sql,
     options: { tabId?: string; maxRows?: number } = {},
-  ): Promise<LoQEQueryResult> {
+  ): Promise<SqlQueryResult> {
     const text = sqlText(statement);
     if (!isInitialized.value) await initialize();
 
@@ -372,7 +367,7 @@ export function useLoQE(config: LoQEConfig) {
     }
   }
 
-  async function attachCatalog(catalogConfig: LoQECatalogConfig): Promise<void> {
+  async function attachCatalog(catalogConfig: SqlCatalogConfig): Promise<void> {
     if (!isInitialized.value) await initialize();
     await engine.attachCatalog(catalogConfig);
     store.addCatalog(persistedCatalogKey(catalogConfig.projectId, catalogConfig.catalogName), {
@@ -541,7 +536,7 @@ export function useLoQE(config: LoQEConfig) {
       }
       return items;
     } catch (e) {
-      console.warn(`[LoQE] Completion fetch failed for "${qualifier}":`, e);
+      console.warn(`[SQL] Completion fetch failed for "${qualifier}":`, e);
       return [];
     } finally {
       engine.pool.release(pooled);
@@ -584,7 +579,7 @@ export function useLoQE(config: LoQEConfig) {
   }
 
   async function resetDatabase(): Promise<void> {
-    LoQEEngine.forceDestroy();
+    SqlEngine.forceDestroy();
     store.$reset();
     isInitialized.value = false;
   }
@@ -593,7 +588,7 @@ export function useLoQE(config: LoQEConfig) {
 
   onBeforeUnmount(() => {
     stopTokenWatch();
-    LoQEEngine.release();
+    SqlEngine.release();
     isInitialized.value = false;
   });
 

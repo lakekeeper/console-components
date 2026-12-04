@@ -4,8 +4,8 @@
  * type — where the plain `c - min` and `stddev_samp(c)` overflow.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { join, num, sql, sqlText, type Sql } from './loqe/sql';
-import { openTestDuckDB, type TestDuckDB } from './loqe/duckdbForTests';
+import { join, num, sql, sqlText, type Sql } from './sql/sql';
+import { openTestDuckDB, type TestDuckDB } from './sql/duckdbForTests';
 import {
   HISTOGRAM_BINS,
   histogramBoundary,

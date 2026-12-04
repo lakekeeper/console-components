@@ -7,7 +7,7 @@
     :icon="icon"
     :closable="closable"
     @click:close="emit('close')">
-    <!-- Who is speaking, before what they said. LoQE runs DuckDB in the browser,
+    <!-- Who is speaking, before what they said. SQL runs DuckDB in the browser,
          so a failed scan is DuckDB's verdict on its own configuration; read as
          the catalog's, it sends people to inspect Lakekeeper for a problem that
          is not there. One attribution only — in the title where there is one,
@@ -39,13 +39,13 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { splitEngineError } from '@/composables/loqe/queryError';
+import { splitEngineError } from '@/composables/sql/queryError';
 import CorsConfigDialog from './CorsConfigDialog.vue';
 
 /**
- * One way to report a failed query, wherever LoQE runs one.
+ * One way to report a failed query, wherever SQL runs one.
  *
- * Every surface that queries goes through `LoQEEngine.query`, which diagnoses the
+ * Every surface that queries goes through `SqlEngine.query`, which diagnoses the
  * failure once and marks off the engine's own words from ours. Before this, each
  * caller re-read the finished message with its own `includes('CORS')` test and
  * often replaced a precise verdict with a vaguer one — the diagnosis mentions

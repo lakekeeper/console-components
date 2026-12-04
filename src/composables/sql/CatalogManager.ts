@@ -1,5 +1,5 @@
 import type { AsyncDuckDB } from '@duckdb/duckdb-wasm';
-import type { LoQECatalogConfig, AttachedCatalog } from './types';
+import type { SqlCatalogConfig, AttachedCatalog } from './types';
 import type { TokenManager } from './TokenManager';
 import { icebergSecretSql } from './icebergSecret';
 import { ident, literal, sql, type Sql } from './sql';
@@ -37,7 +37,7 @@ export function secretNameFor(catalogName: string): string {
   const encoded = [...catalogName]
     .map((ch) => (/[a-z0-9]/.test(ch) ? ch : `_${ch.codePointAt(0)!.toString(16)}_`))
     .join('');
-  return `loqe_secret_${encoded}`;
+  return `sql_secret_${encoded}`;
 }
 
 /**
@@ -61,14 +61,14 @@ export class CatalogManager {
 
   // ── Attach / Detach ─────────────────────────────────────────────────
 
-  async attachCatalog(config: LoQECatalogConfig): Promise<void> {
-    if (!this.db) throw new Error('[LoQE] Engine not initialised');
+  async attachCatalog(config: SqlCatalogConfig): Promise<void> {
+    if (!this.db) throw new Error('[SQL] Engine not initialised');
 
     // Anything still attached from another project is the wrong warehouse under
     // every name: the alias is the bare warehouse name, unique only within a
     // project. Done before the idempotency check below so a re-attach of an
     // already-attached catalog still clears the leftovers — belt and braces for
-    // the project-switch watcher in `useLoQE`.
+    // the project-switch watcher in `useSqlEngine`.
     await this.detachForeignCatalogs(config.projectId);
 
     // Idempotent — skip if already attached, unless force is set (then detach
@@ -164,7 +164,7 @@ export class CatalogManager {
 
   /**
    * Re-attach every catalog so DuckDB picks up the freshly rotated
-   * secrets.  Called by the token-refresh watcher in `useLoQE`.
+   * secrets.  Called by the token-refresh watcher in `useSqlEngine`.
    *
    * For each catalog we DETACH (which is cheap and releases the old
    * HTTP connection / cached token), then ATTACH again referencing the
@@ -193,14 +193,14 @@ export class CatalogManager {
           // 3. Re-attach with the same config
           await conn.query(attachSql(cat.projectId, name, cat.secretName, cat.restUri));
         } catch (e) {
-          console.error(`[LoQE] Failed to refresh catalog "${name}":`, e);
+          console.error(`[SQL] Failed to refresh catalog "${name}":`, e);
           // Remove from in-memory map so restoreMissingCatalogs can retry
           this.tokenManager.unregisterSecret(cat.secretName);
           this.catalogs.delete(name);
         }
       }
     } catch (e) {
-      console.error('[LoQE] Catalog refresh failed:', e);
+      console.error('[SQL] Catalog refresh failed:', e);
     } finally {
       if (conn) {
         try {
@@ -243,12 +243,12 @@ export class CatalogManager {
         for (const row of res.toArray()) {
           const name = row.name ?? row[0];
           if (name) {
-            console.debug(`[LoQE] dropping stale storage secret: ${name}`);
+            console.debug(`[SQL] dropping stale storage secret: ${name}`);
             await conn.query(sql`DROP SECRET IF EXISTS ${ident(String(name))}`);
           }
         }
       } catch (e) {
-        console.warn('[LoQE] could not enumerate/drop storage secrets:', e);
+        console.warn('[SQL] could not enumerate/drop storage secrets:', e);
       }
 
       // 2. Detach + reattach each catalog so the next scan re-loadTables.
@@ -257,7 +257,7 @@ export class CatalogManager {
           await conn.query(sql`DETACH DATABASE IF EXISTS ${ident(name)}`);
           await conn.query(attachSql(cat.projectId, name, cat.secretName, cat.restUri));
         } catch (e) {
-          console.error(`[LoQE] Failed to reattach catalog "${name}":`, e);
+          console.error(`[SQL] Failed to reattach catalog "${name}":`, e);
         }
       }
     } finally {

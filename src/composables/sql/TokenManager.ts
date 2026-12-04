@@ -7,10 +7,10 @@ import { SqlConnection } from './SqlConnection';
  * application's OIDC access token.
  *
  * This is a plain class with no Vue dependencies so it can be used from
- * any context. The `useLoQE` composable wires up a Vue `watch` that
+ * any context. The `useSqlEngine` composable wires up a Vue `watch` that
  * calls `refreshAllSecrets()` whenever the token changes.
  *
- * The `useLoQE` composable wires up the Vue `watch`.
+ * The `useSqlEngine` composable wires up the Vue `watch`.
  */
 export class TokenManager {
   private db: AsyncDuckDB | null = null;
@@ -63,11 +63,11 @@ export class TokenManager {
         try {
           await conn.query(icebergSecretSql(secretName, newToken, projectId, type));
         } catch (e) {
-          console.error(`[LoQE] Failed to refresh secret ${secretName}:`, e);
+          console.error(`[SQL] Failed to refresh secret ${secretName}:`, e);
         }
       }
     } catch (e) {
-      console.error('[LoQE] Token refresh failed:', e);
+      console.error('[SQL] Token refresh failed:', e);
     } finally {
       if (conn) {
         try {

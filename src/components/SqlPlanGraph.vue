@@ -99,16 +99,16 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import * as d3 from 'd3';
-import type { LoQEPlanNode } from '../composables/loqe/runProfile';
+import type { SqlPlanNode } from '../composables/sql/runProfile';
 
-const props = defineProps<{ plan: LoQEPlanNode }>();
+const props = defineProps<{ plan: SqlPlanNode }>();
 
 const W = 200;
 const H = 52;
 const GAP_X = 28;
 const GAP_Y = 46;
 
-const selected = ref<LoQEPlanNode | null>(null);
+const selected = ref<SqlPlanNode | null>(null);
 watch(
   () => props.plan,
   () => (selected.value = null),
@@ -116,8 +116,8 @@ watch(
 
 const layout = computed(() => {
   const root = d3.hierarchy(props.plan, (d) => d.children);
-  d3.tree<LoQEPlanNode>().nodeSize([W + GAP_X, H + GAP_Y])(root);
-  return root as d3.HierarchyPointNode<LoQEPlanNode>;
+  d3.tree<SqlPlanNode>().nodeSize([W + GAP_X, H + GAP_Y])(root);
+  return root as d3.HierarchyPointNode<SqlPlanNode>;
 });
 
 const totalMs = computed(() => layout.value.descendants().reduce((t, n) => t + n.data.timeMs, 0));
@@ -216,7 +216,7 @@ function fmtMs(ms: number): string {
 const short = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 const HIDDEN = new Set(['Estimated Cardinality', 'Function']);
-const infoLines = (n: LoQEPlanNode) =>
+const infoLines = (n: SqlPlanNode) =>
   Object.entries(n.info).filter(([k, v]) => !HIDDEN.has(k) && v.length !== 0);
 </script>
 

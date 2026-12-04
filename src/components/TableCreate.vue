@@ -247,7 +247,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, inject, nextTick } from 'vue';
 import { useFunctions } from '@/plugins/functions';
-import { useLoQE } from '@/composables/useLoQE';
+import { useSqlEngine } from '@/composables/useSqlEngine';
 import icebergIcon from '@/assets/iceberg.svg';
 import {
   V2_PRIMITIVE_TYPES,
@@ -280,7 +280,7 @@ const functions = useFunctions();
 const visual = useVisualStore();
 // Only to invalidate DuckDB's cached metadata after a create — creation itself
 // no longer goes through the engine.
-const loqe = useLoQE({ baseUrlPrefix: config.baseUrlPrefix });
+const sqlEngine = useSqlEngine({ baseUrlPrefix: config.baseUrlPrefix });
 
 /** Tree nodes are keyed by the dot-separated path, whatever separator we were handed. */
 // eslint-disable-next-line no-control-regex
@@ -426,7 +426,7 @@ async function createTable() {
     // DuckDB caches Iceberg metadata, and attach is idempotent — so a session
     // that already holds this catalog would not see the new table. No-ops when
     // the engine was never initialised.
-    await loqe.refreshMetadata().catch(() => {
+    await sqlEngine.refreshMetadata().catch(() => {
       /* a stale query cache must not fail the create */
     });
 

@@ -1,9 +1,9 @@
 /**
  * download-duckdb-extensions.mjs
  *
- * Vendors the DuckDB WASM extensions LoQE needs into `duckdb-extensions/`, which
+ * Vendors the DuckDB WASM extensions SQL needs into `duckdb-extensions/`, which
  * vite.config copies into `public/duckdb/extensions/` and ships in `dist`. At
- * runtime LoQEEngine points DuckDB's extension repository at our own origin, so
+ * runtime SqlEngine points DuckDB's extension repository at our own origin, so
  * the app installs extensions offline (air-gapped) instead of from
  * extensions.duckdb.org.
  *
@@ -146,7 +146,7 @@ async function main() {
     for (const f of failed) console.error(`[duckdb-ext]   ✗ ${f.reason?.message ?? f.reason}`);
     throw new Error(
       `[duckdb-ext] ${failed.length} extension download(s) failed. ` +
-        `LoQE would not work air-gapped. Set DUCKDB_EXTENSIONS_SKIP_DOWNLOAD=1 only if ` +
+        `SQL would not work air-gapped. Set DUCKDB_EXTENSIONS_SKIP_DOWNLOAD=1 only if ` +
         `duckdb-extensions/ is already populated.`,
     );
   }

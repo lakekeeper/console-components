@@ -12,7 +12,7 @@ export interface CellDialogState {
 
 /**
  * Shared "click a long/JSON cell to view its full value" behaviour for result
- * grids (table preview + LoQE query results). Pairs with <CellValueDialog>.
+ * grids (table preview + SQL query results). Pairs with <CellValueDialog>.
  */
 export function useCellViewer() {
   const cellDialog = ref<CellDialogState>({

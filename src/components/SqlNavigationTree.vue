@@ -430,13 +430,13 @@
 <script setup lang="ts">
 import { ref, onMounted, watch, computed, nextTick } from 'vue';
 import { useFunctions } from '@/plugins/functions';
-import { stsDisabled, loqeVendingReason } from '@/common/vendedCredentials';
+import { stsDisabled, sqlVendingReason } from '@/common/vendedCredentials';
 import { useVisualStore } from '@/stores/visual';
 // import { useUserStore } from '@/stores/user';
 import { Type } from '@/common/enums';
 import { logError, isForbiddenError } from '@/common/errorUtils';
-import type { AttachedCatalog } from '../composables/loqe/types';
-import { treeItemSql } from '../composables/loqe/treeItemSql';
+import type { AttachedCatalog } from '../composables/sql/types';
+import { treeItemSql } from '../composables/sql/treeItemSql';
 import type { SearchTabular } from '@/gen/management/types.gen';
 import { warehouseIconSpec, type IconSpec } from '@/common/storageIcon';
 import { usePinnedObjects, type PinnedObject } from '@/composables/usePinnedObjects';
@@ -447,7 +447,7 @@ import WarehousePicker from './WarehousePicker.vue';
 // ── Props / Emits ─────────────────────────────────────────────────────
 
 const props = defineProps<{
-  /** List of currently attached catalogs in LoQE */
+  /** List of currently attached catalogs in SQL */
   attachedCatalogs: AttachedCatalog[];
 }>();
 
@@ -727,7 +727,7 @@ async function performSearch() {
       namespaceId: result['namespace-name'].join('.'),
     }));
   } catch (error: any) {
-    logError('[LoQE Tree] Search failed', error);
+    logError('[SQL Tree] Search failed', error);
     searchResults.value = [];
     visualStore.setSnackbarMsg({
       function: 'searchTabular',
@@ -987,7 +987,7 @@ async function loadWarehouses() {
           storageFlavor: sp?.flavor,
           storageEndpoint: sp?.endpoint,
           stsOff: stsDisabled(sp),
-          vendingReason: loqeVendingReason(sp),
+          vendingReason: sqlVendingReason(sp),
         };
       });
 
@@ -1014,7 +1014,7 @@ async function loadWarehouses() {
       }
     }
   } catch (e) {
-    logError('[LoQE Tree] loadWarehouses', e);
+    logError('[SQL Tree] loadWarehouses', e);
   } finally {
     isLoading.value = false;
   }
@@ -1102,7 +1102,7 @@ async function loadNamespacesForWarehouse(item: TreeItem) {
       });
     }
   } catch (error: any) {
-    logError('[LoQE Tree] loadNamespaces', error);
+    logError('[SQL Tree] loadNamespaces', error);
     showLoadFailure(item, error);
   }
 }
@@ -1207,7 +1207,7 @@ async function loadChildrenForNamespace(item: TreeItem) {
     item.loaded = true;
     treeItems.value = [...treeItems.value];
   } catch (error: any) {
-    logError('[LoQE Tree] loadNamespaceChildren', error);
+    logError('[SQL Tree] loadNamespaceChildren', error);
     showLoadFailure(item, error);
   }
 }
@@ -1260,7 +1260,7 @@ async function loadFieldsForTableOrView(item: TreeItem) {
     item.loaded = true;
     treeItems.value = [...treeItems.value];
   } catch (error: any) {
-    logError(`[LoQE Tree] loadFields(${item.type})`, error);
+    logError(`[SQL Tree] loadFields(${item.type})`, error);
     showLoadFailure(item, error);
   }
 }
@@ -1530,7 +1530,7 @@ async function handleLoadMore(loadMoreItem: TreeItem) {
       }
     }
   } catch (error: any) {
-    logError('[LoQE Tree] handleLoadMore', error);
+    logError('[SQL Tree] handleLoadMore', error);
     loadMoreItem.name = 'Load more…';
   }
 
@@ -1714,7 +1714,7 @@ async function retryLoad(status: TreeItem) {
 
 // ── Pins ──────────────────────────────────────────────────────────────
 
-// Shared with the warehouse tree. LoQE cannot query generic tables, so their
+// Shared with the warehouse tree. SQL cannot query generic tables, so their
 // pins are left out here.
 const {
   pins: pinnedObjects,

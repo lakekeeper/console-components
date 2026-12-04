@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import EngineErrorAlert from './EngineErrorAlert.vue';
-import { ENGINE_NOTE } from '@/composables/loqe/queryError';
+import { ENGINE_NOTE } from '@/composables/sql/queryError';
 
 // Vuetify is not installed in this environment, so `v-alert` would render as an
 // unresolved element and swallow its slots — the append slot included, which is

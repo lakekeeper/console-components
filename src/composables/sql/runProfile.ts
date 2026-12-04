@@ -10,7 +10,7 @@
  */
 
 /** The run as a whole. Times in milliseconds, sizes in bytes. */
-export interface LoQERunStats {
+export interface SqlRunStats {
   /** Rows the scans read, before any filter. */
   rowsScanned: number;
   /** Files the scans opened (parquet, Iceberg data files, …). */
@@ -24,7 +24,7 @@ export interface LoQERunStats {
 }
 
 /** One operator of the plan as it ran. */
-export interface LoQEPlanNode {
+export interface SqlPlanNode {
   name: string;
   /** Rows this operator passed on. */
   rows: number;
@@ -33,12 +33,12 @@ export interface LoQEPlanNode {
   timeMs: number;
   /** DuckDB's `extra_info`: filters, projections, files, groups, … */
   info: Record<string, string | string[]>;
-  children: LoQEPlanNode[];
+  children: SqlPlanNode[];
 }
 
-export interface LoQERunProfile {
-  stats: LoQERunStats;
-  plan: LoQEPlanNode | null;
+export interface SqlRunProfile {
+  stats: SqlRunStats;
+  plan: SqlPlanNode | null;
   /** The statement DuckDB profiled, to tell this run's profile from a stale one. */
   queryName: string;
 }
@@ -69,7 +69,7 @@ function trimInfo(raw: unknown): Record<string, string | string[]> {
   return info;
 }
 
-function toNode(raw: any): LoQEPlanNode {
+function toNode(raw: any): SqlPlanNode {
   return {
     name: String(raw?.operator_name ?? raw?.operator_type ?? '?').trim(),
     rows: num(raw?.operator_cardinality),
@@ -80,7 +80,7 @@ function toNode(raw: any): LoQEPlanNode {
   };
 }
 
-function filesIn(node: LoQEPlanNode): number {
+function filesIn(node: SqlPlanNode): number {
   const own = num(node.info['Total Files Read']);
   return node.children.reduce((n, c) => n + filesIn(c), own);
 }
@@ -110,7 +110,7 @@ export function firstJsonObject(text: string): string {
 }
 
 /** Parse DuckDB's JSON profile; null when it is not one. */
-export function parseRunProfile(json: string): LoQERunProfile | null {
+export function parseRunProfile(json: string): SqlRunProfile | null {
   let root: any;
   try {
     root = JSON.parse(firstJsonObject(json));
@@ -119,7 +119,7 @@ export function parseRunProfile(json: string): LoQERunProfile | null {
   }
   if (!root || typeof root !== 'object') return null;
 
-  const children: LoQEPlanNode[] = Array.isArray(root.children) ? root.children.map(toNode) : [];
+  const children: SqlPlanNode[] = Array.isArray(root.children) ? root.children.map(toNode) : [];
   // The root is the query itself; its one child is the plan's top operator.
   const plan =
     children.length === 1

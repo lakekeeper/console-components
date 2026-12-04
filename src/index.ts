@@ -87,7 +87,7 @@ import TablePreview from './components/TablePreview.vue';
 import TableCreate from './components/TableCreate.vue';
 import TableRegister from './components/TableRegister.vue';
 import WarehousesNavigationTree from './components/WarehousesNavigationTree.vue';
-import LoQEExplorer from './components/LoQEExplorer.vue';
+import SqlExplorer from './components/SqlExplorer.vue';
 import ViewHeader from './components/ViewHeader.vue';
 import ViewActionsMenu from './components/ViewActionsMenu.vue';
 import GenericTableActionsMenu from './components/GenericTableActionsMenu.vue';
@@ -252,7 +252,7 @@ export {
   StorageNavigationTree,
   DatasetCreate,
   DatasetDetail,
-  LoQEExplorer,
+  SqlExplorer,
   ReportBuilderPanel,
 };
 
@@ -586,7 +586,7 @@ const components = {
   ViewDetails,
   NotificationButton,
   NotificationPanel,
-  LoQEExplorer,
+  SqlExplorer,
   ReportBuilderPanel,
   StorageNavigationTree,
   DatasetCreate,
@@ -640,23 +640,23 @@ export { default as DuckDBSettingsDialog } from './components/DuckDBSettingsDial
 export { default as CorsConfigDialog } from './components/CorsConfigDialog.vue';
 export { default as EngineErrorAlert } from './components/EngineErrorAlert.vue';
 
-// Export LoQE — Local Query Engine DuckDB
-export { useLoQE } from './composables/useLoQE';
-export { LoQEEngine } from './composables/loqe/LoQEEngine';
-export { useLoQEStore } from './stores/loqe';
+// SQL page (formerly LoQE): in-browser DuckDB engine
+export { useSqlEngine } from './composables/useSqlEngine';
+export { SqlEngine } from './composables/sql/SqlEngine';
+export { useSqlStore, type SqlRunTarget } from './stores/sql';
 export type {
-  LoQEConfig,
-  LoQEQueryResult,
-  LoQECatalogConfig,
-  LoQEExtension,
-  LoQEHistoryEntry,
-  LoQEPersistedCatalog,
+  SqlConfig,
+  SqlQueryResult,
+  SqlCatalogConfig,
+  SqlExtension,
+  SqlHistoryEntry,
+  SqlPersistedCatalog,
   AttachedCatalog,
   SqlCompletionItem,
-} from './composables/loqe/types';
-// SQL for LoQE: names and values quoted, e.g. a "Query in LoQE" tab's text is
+} from './composables/sql/types';
+// SQL for the engine: names and values quoted, e.g. a "Query in SQL" tab's text is
 // String(sql`SELECT * FROM ${tableIdent(warehouse, namespaceId, table)} LIMIT 100;`).
-export { sql, ident, literal, num, tableIdent, userSql, type Sql } from './composables/loqe/sql';
+export { sql, ident, literal, num, tableIdent, userSql, type Sql } from './composables/sql/sql';
 
 // Runtime action lists (the enums are types only). Exported so panes that let a
 // user pick an action — e.g. the Cedar resolve/check pane in the Plus console —

@@ -1,6 +1,6 @@
 import { ident, tableIdent } from './sql';
 
-/** A table, view or field as the LoQE tree hands it over. */
+/** A table, view or field as the SQL tree hands it over. */
 export interface TreeItemRef {
   type: string;
   warehouseName?: string;

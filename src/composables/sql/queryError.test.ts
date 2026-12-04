@@ -24,7 +24,9 @@ describe('friendlyQueryError', () => {
       const result = friendlyQueryError(err, err.message) as Error;
 
       expect(result).not.toBe(err);
-      expect(result.message).toContain('Azure Data Lake Storage (ADLS) is read-only in LoQE.');
+      expect(result.message).toContain(
+        'Azure Data Lake Storage (ADLS) is read-only in the SQL editor.',
+      );
       expect(result.cause).toBe(err);
     },
   );

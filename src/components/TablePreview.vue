@@ -255,9 +255,9 @@ import {
 } from 'vue';
 import { useFunctions } from '@/plugins/functions';
 import { useUserStore } from '@/stores/user';
-import { useLoQE } from '@/composables/useLoQE';
-import type { LoQEQueryResult } from '@/composables/loqe/types';
-import { num, sql, tableIdent } from '@/composables/loqe/sql';
+import { useSqlEngine } from '@/composables/useSqlEngine';
+import type { SqlQueryResult } from '@/composables/sql/types';
+import { num, sql, tableIdent } from '@/composables/sql/sql';
 import { useStorageValidation } from '@/composables/useStorageValidation';
 import { useCsvDownload } from '@/composables/useCsvDownload';
 import { useCellViewer } from '@/composables/useCellViewer';
@@ -323,7 +323,7 @@ const props = defineProps<{
 const config = inject<any>('appConfig', { enabledAuthentication: false });
 const functions = useFunctions();
 const userStore = useUserStore();
-const loqe = useLoQE({ baseUrlPrefix: config.baseUrlPrefix });
+const sqlEngine = useSqlEngine({ baseUrlPrefix: config.baseUrlPrefix });
 const csvDownload = useCsvDownload();
 
 // The results pane ends at the viewport, measured from its own top edge — or
@@ -393,7 +393,7 @@ const isLoading = ref(true);
 const error = ref<string | null>(null);
 // Shallow: a preview of a wide table is rows × columns cells, and none of them
 // change after the query returns. Deep reactivity would proxy every one.
-const queryResults = shallowRef<LoQEQueryResult | null>(null);
+const queryResults = shallowRef<SqlQueryResult | null>(null);
 const resolvedWarehouseName = ref<string | undefined>(undefined);
 const selectedSnapshot = ref<string | null>(null);
 const selectedBranch = ref<string>('main');
@@ -640,7 +640,7 @@ const emptyResult = computed(() =>
 );
 
 // Cell value viewer: long / JSON-looking values are clickable and open a dialog
-// showing the full value (shared with the LoQE results grid).
+// showing the full value (shared with the SQL results grid).
 const { cellDialog, openCell } = useCellViewer();
 
 // Check if preview is available
@@ -725,13 +725,13 @@ async function loadPreview() {
       return;
     }
 
-    // Initialize LoQE and attach the catalog (shared engine with LoQE Explorer)
-    await loqe.initialize();
+    // Initialize SQL and attach the catalog (shared engine with SQL Explorer)
+    await sqlEngine.initialize();
 
     // Always (re)attach with the current token: vended storage credentials
     // expire on a short TTL, so a stale attach causes 404s on manifest/data
     // fetches. force re-attaches to re-vend fresh credentials.
-    await loqe.attachCatalog({
+    await sqlEngine.attachCatalog({
       catalogName: warehouseName,
       restUri: props.catalogUrl,
       accessToken: userStore.user.access_token,
@@ -752,19 +752,22 @@ async function loadPreview() {
     // holds more; it is dropped again and the result marked as truncated.
     const limit = previewRowLimit.value;
     // The preview's own limit also caps what the engine materializes, so it does
-    // not depend on LoQE's "Max result rows".
-    const results = await loqe.query(sql`SELECT * FROM ${fromClause} LIMIT ${num(limit + 1)};`, {
-      maxRows: limit + 1,
-    });
+    // not depend on SQL's "Max result rows".
+    const results = await sqlEngine.query(
+      sql`SELECT * FROM ${fromClause} LIMIT ${num(limit + 1)};`,
+      {
+        maxRows: limit + 1,
+      },
+    );
     queryResults.value =
       results.rows.length > limit
         ? { ...results, rows: results.rows.slice(0, limit), rowCount: limit, truncated: true }
         : results;
   } catch (err: any) {
     console.error('Failed to load table preview:', err);
-    // loqe.error.value already contains the humanized error message
-    // from useLoQE, so prefer it over the raw DuckDB error
-    const errorMsg = loqe.error.value || err.message || 'Unknown error occurred';
+    // sqlEngine.error.value already contains the humanized error message
+    // from useSqlEngine, so prefer it over the raw DuckDB error
+    const errorMsg = sqlEngine.error.value || err.message || 'Unknown error occurred';
 
     // A warehouse with STS off cannot have produced a CORS failure: nothing was
     // ever authorised to fetch. Its own reason wins over the signature match.

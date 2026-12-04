@@ -1,7 +1,8 @@
 import { ref, watch } from 'vue';
 import { defineStore } from 'pinia';
 import { useDuckDBSettingsStore } from './duckdbSettings';
-import type { LoQEHistoryEntry, LoQEPersistedCatalog } from '../composables/loqe/types';
+import { migrateLegacyLocalStorage } from './legacyStorage';
+import type { SqlHistoryEntry, SqlPersistedCatalog } from '../composables/sql/types';
 import {
   clearRuns,
   deleteRuns,
@@ -9,35 +10,35 @@ import {
   prunePlans,
   saveRun,
   saveRuns,
-} from '../composables/loqe/loqeDb';
+} from '../composables/sql/sqlDb';
 
 /**
- * Pinia store for LoQE persisted state.
+ * Pinia store for SQL persisted state.
  *
  * Survives page reloads so the engine can restore previously-installed
  * extensions and re-attach catalogs on next boot.
  */
 /** Where runs from before IndexedDB wait until they are written there. */
-const LEGACY_KEY = 'loqe-history-migration';
+const LEGACY_KEY = 'sql-history-migration';
 
 /**
  * Runs that versions before IndexedDB kept in this store's localStorage copy.
  * They are moved, at once, into a key of their own: the persisted-state plugin
- * rewrites `loqe` (without them) on the store's next change, and would erase
+ * rewrites `sql` (without them) on the store's next change, and would erase
  * them before IndexedDB had them. The key goes once they are written there
  * (`dropLegacyHistory`), so they move over once and a removal stays removed.
  */
-function readLegacyHistory(): LoQEHistoryEntry[] {
+function readLegacyHistory(): SqlHistoryEntry[] {
   try {
     const parked = JSON.parse(localStorage.getItem(LEGACY_KEY) ?? '[]');
-    const runs: LoQEHistoryEntry[] = Array.isArray(parked) ? parked : [];
-    const raw = localStorage.getItem('loqe');
+    const runs: SqlHistoryEntry[] = Array.isArray(parked) ? parked : [];
+    const raw = localStorage.getItem('sql');
     const saved = raw ? JSON.parse(raw) : null;
     if (saved && 'queryHistory' in saved) {
       if (Array.isArray(saved.queryHistory)) runs.push(...saved.queryHistory);
       localStorage.setItem(LEGACY_KEY, JSON.stringify(runs));
       delete saved.queryHistory;
-      localStorage.setItem('loqe', JSON.stringify(saved));
+      localStorage.setItem('sql', JSON.stringify(saved));
     }
     return runs;
   } catch {
@@ -53,23 +54,30 @@ function dropLegacyHistory() {
   }
 }
 
-export const useLoQEStore = defineStore(
-  'loqe',
+/** Where the SQL page runs queries. */
+export type SqlRunTarget = 'browser' | 'remote';
+
+export const useSqlStore = defineStore(
+  'sql',
   () => {
+    // Before the persisted-state plugin reads `sql`: move what LoQE kept.
+    // TODO(remove with Lakekeeper 0.17): LoQE → SQL migration.
+    migrateLegacyLocalStorage();
+
     // ── State ───────────────────────────────────────────────────────
 
     /** Extension names that were installed in previous sessions. */
     const installedExtensions = ref<string[]>([]);
 
     /** Catalog configs (minus tokens) for re-attachment. */
-    const attachedCatalogs = ref<Record<string, LoQEPersistedCatalog>>({});
+    const attachedCatalogs = ref<Record<string, SqlPersistedCatalog>>({});
 
     /**
      * Every kept run, newest first. Held here for the views; kept across
-     * reloads in IndexedDB, one record per run (loqeDb.ts), not in this
+     * reloads in IndexedDB, one record per run (sqlDb.ts), not in this
      * store's localStorage copy.
      */
-    const queryHistory = ref<LoQEHistoryEntry[]>([]);
+    const queryHistory = ref<SqlHistoryEntry[]>([]);
     /** False until the runs kept in IndexedDB have been read. */
     const historyLoaded = ref(false);
 
@@ -86,7 +94,13 @@ export const useLoQEStore = defineStore(
     /** Whether the per-tab history rail beside the editor shows times and rows. */
     const historyRailExpanded = ref(false);
 
-    /** Which view the LoQE page shows: the editor, or every run as a table. */
+    /**
+     * Where queries run: in this browser (DuckDB WASM), or on a remote engine.
+     * Remote is not available yet; the toggle shows it, disabled.
+     */
+    const runOn = ref<SqlRunTarget>('browser');
+
+    /** Which view the SQL page shows: the editor, or every run as a table. */
     const view = ref<'editor' | 'history'>('editor');
     /** The History view's filters, kept across reloads (DESIGN.md "State"). */
     const historyFilters = ref<{
@@ -111,7 +125,7 @@ export const useLoQEStore = defineStore(
 
     // ── Catalogs ────────────────────────────────────────────────────
 
-    function addCatalog(name: string, config: LoQEPersistedCatalog) {
+    function addCatalog(name: string, config: SqlPersistedCatalog) {
       attachedCatalogs.value[name] = config;
     }
 
@@ -121,7 +135,7 @@ export const useLoQEStore = defineStore(
 
     // ── History ─────────────────────────────────────────────────────
 
-    function addHistoryEntry(entry: LoQEHistoryEntry) {
+    function addHistoryEntry(entry: SqlHistoryEntry) {
       queryHistory.value.unshift(entry);
       void saveRun(entry);
       trimHistory();
@@ -164,7 +178,7 @@ export const useLoQEStore = defineStore(
     }
 
     /** One tab's runs, newest first. */
-    function historyForTab(tabId: string): LoQEHistoryEntry[] {
+    function historyForTab(tabId: string): SqlHistoryEntry[] {
       return queryHistory.value.filter((e) => e.tabId === tabId);
     }
 
@@ -193,7 +207,7 @@ export const useLoQEStore = defineStore(
         historyLoaded.value = true;
         return;
       }
-      const byId = new Map<string, LoQEHistoryEntry>();
+      const byId = new Map<string, SqlHistoryEntry>();
       for (const e of [...queryHistory.value, ...(stored ?? []), ...legacy]) {
         if (e?.id && !byId.has(e.id)) byId.set(e.id, e);
       }
@@ -230,6 +244,7 @@ export const useLoQEStore = defineStore(
     }
 
     return {
+      runOn,
       installedExtensions,
       attachedCatalogs,
       queryHistory,
@@ -254,13 +269,14 @@ export const useLoQEStore = defineStore(
   },
   {
     persistedState: {
-      key: 'loqe',
+      key: 'sql',
       persist: true,
       // Not the runs: those live in IndexedDB (loadHistory).
       includePaths: [
         'installedExtensions',
         'attachedCatalogs',
         'historyRailExpanded',
+        'runOn',
         'view',
         'historyFilters',
         'tableProfiles',

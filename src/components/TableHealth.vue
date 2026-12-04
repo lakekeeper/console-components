@@ -443,11 +443,11 @@
 import { computed, ref, watch, nextTick, onBeforeUnmount, onMounted, inject } from 'vue';
 import * as d3 from 'd3';
 import { useFunctions } from '../plugins/functions';
-import { loqeVendingReason } from '../common/vendedCredentials';
+import { sqlVendingReason } from '../common/vendedCredentials';
 import { isForbiddenError, isNotFoundError, logError } from '../common/errorUtils';
 import { tagRefusal } from '../composables/useTagRights';
-import { useLoQE } from '../composables/useLoQE';
-import { sql, tableIdent } from '../composables/loqe/sql';
+import { useSqlEngine } from '../composables/useSqlEngine';
+import { sql, tableIdent } from '../composables/sql/sql';
 import { useUserStore } from '../stores/user';
 import EngineErrorAlert from './EngineErrorAlert.vue';
 import TableHealthActions from './TableHealthActions.vue';
@@ -473,7 +473,7 @@ defineEmits<{
 // Composables for partition distribution
 const functions = useFunctions();
 const config = inject<any>('appConfig', { enabledAuthentication: false });
-const loqe = useLoQE({ baseUrlPrefix: config.baseUrlPrefix });
+const sqlEngine = useSqlEngine({ baseUrlPrefix: config.baseUrlPrefix });
 const userStore = useUserStore();
 
 // Self-loading: if no table prop is passed, load it internally
@@ -1648,20 +1648,20 @@ async function loadPartitionData() {
   partitionError.value = null;
 
   try {
-    await loqe.initialize();
+    await sqlEngine.initialize();
 
     // Load warehouse for name + project-id
     const wh = await functions.getWarehouse(props.warehouseId);
     // Nothing to attach if the warehouse vends no credentials: DuckDB reads the
     // manifests directly and would fail as a download error reported as CORS.
-    const vendingReason = loqeVendingReason(wh['storage-profile'] as Record<string, any>);
+    const vendingReason = sqlVendingReason(wh['storage-profile'] as Record<string, any>);
     if (vendingReason) throw new Error(vendingReason);
     const warehouseName = wh.name;
 
     // Attach catalog if needed
-    const attached = loqe.attachedCatalogs.value;
+    const attached = sqlEngine.attachedCatalogs.value;
     if (!attached.some((c) => c.catalogName === warehouseName)) {
-      await loqe.attachCatalog({
+      await sqlEngine.attachCatalog({
         catalogName: warehouseName,
         restUri: props.catalogUrl,
         accessToken: userStore.user.access_token,
@@ -1671,7 +1671,7 @@ async function loadPartitionData() {
 
     const tablePath = tableIdent(warehouseName, props.namespaceId, props.tableName);
 
-    const result = await loqe.query(sql`
+    const result = await sqlEngine.query(sql`
       WITH files AS (
         SELECT
           record_count AS rcount,

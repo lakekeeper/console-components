@@ -413,17 +413,17 @@ import * as d3 from 'd3';
 import VueJsonPretty from 'vue-json-pretty';
 import 'vue-json-pretty/lib/styles.css';
 import { useFunctions } from '../plugins/functions';
-import { loqeVendingReason } from '../common/vendedCredentials';
+import { sqlVendingReason } from '../common/vendedCredentials';
 import {
   useTableManifestStats,
   type ManifestColumnStats,
 } from '../composables/useTableManifestStats';
-import { useLoQE } from '../composables/useLoQE';
-import { ident, join, num, sql, tableIdent, type Sql } from '../composables/loqe/sql';
+import { useSqlEngine } from '../composables/useSqlEngine';
+import { ident, join, num, sql, tableIdent, type Sql } from '../composables/sql/sql';
 import { histogramBoundary, histogramQuery, readHistogram } from '../composables/numericProfile';
 import { useUserStore } from '../stores/user';
 import { useVisualStore } from '../stores/visual';
-import { useLoQEStore } from '../stores/loqe';
+import { useSqlStore } from '../stores/sql';
 import type { StructField, TableMetadata } from '../gen/iceberg/types.gen';
 import { useTablePermissions } from '../composables/useCatalogPermissions';
 import { useColumnTags } from '../composables/useColumnTags';
@@ -451,11 +451,11 @@ const rowLimit = ref(100);
 
 const functions = useFunctions();
 const config = inject<any>('appConfig', { enabledAuthentication: false });
-const loqe = useLoQE({ baseUrlPrefix: config.baseUrlPrefix });
+const sqlEngine = useSqlEngine({ baseUrlPrefix: config.baseUrlPrefix });
 
 // Counts, nulls and sizes come from the table's own manifests: exact, whole
 // table, every leaf of the schema, and a few kilobytes of Avro to read.
-const manifest = useTableManifestStats(loqe);
+const manifest = useTableManifestStats(sqlEngine);
 const manifestStats = computed(() => manifest.stats.value);
 
 function statsFor(row: SchemaNode): ManifestColumnStats | null {
@@ -584,14 +584,14 @@ interface ColumnState {
 const results = reactive<Record<string, ColumnState>>({});
 
 // Persisted per-table profile cache (survives reloads).
-const loqeStore = useLoQEStore();
+const sqlStore = useSqlStore();
 const tableKey = computed(() => `${props.warehouseId}/${props.namespaceId}/${props.tableName}`);
 const hasResults = computed(() => Object.values(results).some((r) => r?.data));
 
 // Hydrate cached results for this table on mount / when the table changes.
 function hydrateFromStore() {
   for (const k of Object.keys(results)) delete results[k];
-  const cached = loqeStore.getTableProfiles(tableKey.value) as Record<string, ProfileData>;
+  const cached = sqlStore.getTableProfiles(tableKey.value) as Record<string, ProfileData>;
   for (const [col, data] of Object.entries(cached)) {
     results[col] = { loading: false, error: null, data };
   }
@@ -600,7 +600,7 @@ hydrateFromStore();
 watch(tableKey, hydrateFromStore);
 
 function dropResults() {
-  loqeStore.clearTableProfiles(tableKey.value);
+  sqlStore.clearTableProfiles(tableKey.value);
   for (const k of Object.keys(results)) delete results[k];
   histDialogOpen.value = false;
 }
@@ -909,16 +909,16 @@ function fmtNum(v: any): string {
 
 // Resolve + attach the catalog once, returning the qualified table path.
 async function resolveTablePath(): Promise<Sql> {
-  await loqe.initialize();
+  await sqlEngine.initialize();
   const wh = await functions.getWarehouse(props.warehouseId!);
   // Profiling reads the data files in the browser, so a warehouse that vends no
   // credentials cannot be profiled at all. Refused here with the reason: past
   // this point the failure is an opaque DuckDB download error that reads as CORS.
-  const vendingReason = loqeVendingReason(wh['storage-profile'] as Record<string, any>);
+  const vendingReason = sqlVendingReason(wh['storage-profile'] as Record<string, any>);
   if (vendingReason) throw new Error(vendingReason);
   const warehouseName = wh.name;
-  if (!loqe.attachedCatalogs.value.some((c) => c.catalogName === warehouseName)) {
-    await loqe.attachCatalog({
+  if (!sqlEngine.attachedCatalogs.value.some((c) => c.catalogName === warehouseName)) {
+    await sqlEngine.attachCatalog({
       catalogName: warehouseName,
       restUri: props.catalogUrl!,
       accessToken: userStore.user.access_token,
@@ -954,7 +954,7 @@ async function profile(col: { name: string; type: string }, tablePath: Sql) {
         : []),
     ]);
 
-    const res = await loqe.query(sql`SELECT ${aggCols} FROM ${source}`);
+    const res = await sqlEngine.query(sql`SELECT ${aggCols} FROM ${source}`);
     const idx = (n: string) => res.columns.indexOf(n);
     const row = (res.rows[0] ?? []) as any[];
     const get = (n: string) => row[idx(n)];
@@ -965,7 +965,7 @@ async function profile(col: { name: string; type: string }, tablePath: Sql) {
 
     let topValues: { value: string; count: number }[] = [];
     if (!numeric) {
-      const topRes = await loqe.query(
+      const topRes = await sqlEngine.query(
         sql`SELECT c AS val, count(*) AS cnt FROM ${source} WHERE c IS NOT NULL GROUP BY c ORDER BY cnt DESC LIMIT 5`,
       );
       const vIdx = topRes.columns.indexOf('val');
@@ -985,7 +985,7 @@ async function profile(col: { name: string; type: string }, tablePath: Sql) {
       const minN = Number(String(get('min_v') ?? '').replace(/"/g, ''));
       const maxN = Number(String(get('max_v') ?? '').replace(/"/g, ''));
       if (Number.isFinite(minN) && Number.isFinite(maxN) && maxN > minN) {
-        const hRes = await loqe.query(histogramQuery(source, minN, maxN));
+        const hRes = await sqlEngine.query(histogramQuery(source, minN, maxN));
         const h = readHistogram(hRes.columns, hRes.rows as unknown[][], minN, maxN);
         ({ mean, std } = h);
         histogram = { bins: h.bins, min: minN, max: maxN, peak: Math.max(...h.bins, 1) };
@@ -1010,7 +1010,7 @@ async function profile(col: { name: string; type: string }, tablePath: Sql) {
       histogram,
     };
     // Persist so results survive a reload.
-    loqeStore.setTableProfile(tableKey.value, col.name, state.data);
+    sqlStore.setTableProfile(tableKey.value, col.name, state.data);
   } catch (err: any) {
     // Kept as the engine diagnosed it: the old test for the word "CORS" matched
     // the diagnosis itself and traded a specific answer — a 403 from the

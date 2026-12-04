@@ -11,7 +11,7 @@
  * per bin from the histogram's own scan and are combined here, so the profile
  * costs no extra scan.
  */
-import { num, sql, type Sql } from './loqe/sql';
+import { num, sql, type Sql } from './sql/sql';
 
 export const HISTOGRAM_BINS = 24;
 

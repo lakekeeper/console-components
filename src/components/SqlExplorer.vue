@@ -6,26 +6,22 @@
     class="pa-0"
     style="height: 100%; overflow: hidden; display: flex; flex-direction: column">
     <!-- ── Top Status Bar ────────────────────────────────────────── -->
-    <v-toolbar flat color="transparent" class="border-b px-2" style="flex: 0 0 auto">
+    <v-toolbar flat color="transparent" class="px-2" style="flex: 0 0 auto">
       <div class="text-h6 d-flex align-center ga-2">
         <v-icon>mdi-console</v-icon>
-        LoQE
-        <span class="text-caption text-medium-emphasis">Local Query Engine</span>
-        <v-chip color="primary" size="x-small" variant="tonal" class="ml-2" label>
-          DuckDB WASM
-        </v-chip>
+        SQL
       </div>
 
       <v-spacer />
 
       <!-- Status chips -->
-      <v-chip v-if="loqe.isInitializing.value" color="info" size="small" class="mr-2">
+      <v-chip v-if="sqlEngine.isInitializing.value" color="info" size="small" class="mr-2">
         <v-icon start size="x-small">mdi-loading mdi-spin</v-icon>
         Initialising…
       </v-chip>
 
       <v-chip
-        v-else-if="loqe.isInitialized.value"
+        v-else-if="sqlEngine.isInitialized.value"
         color="success"
         size="small"
         variant="tonal"
@@ -88,26 +84,28 @@
     <!-- Two views of one page, as tabs like every other page in the console:
          the editor, and every run from every tab. -->
     <v-tabs
-      v-model="loqe.store.view"
-      class="border-b loqe-view-tabs"
+      v-model="sqlEngine.store.view"
+      class="border-b sql-view-tabs"
       style="flex: 0 0 auto"
-      aria-label="LoQE view">
+      aria-label="SQL view">
       <v-tab value="editor">Editor</v-tab>
       <v-tab value="history">
         History
-        <span v-if="loqe.store.queryHistory.length" class="text-medium-emphasis ml-2">
-          {{ loqe.store.queryHistory.length }}
+        <span v-if="sqlEngine.store.queryHistory.length" class="text-medium-emphasis ml-2">
+          {{ sqlEngine.store.queryHistory.length }}
         </span>
       </v-tab>
     </v-tabs>
 
     <!-- ── Main Layout ───────────────────────────────────────────── -->
-    <div v-show="loqe.store.view === 'editor'" style="display: flex; flex: 1 1 auto; min-height: 0">
+    <div
+      v-show="sqlEngine.store.view === 'editor'"
+      style="display: flex; flex: 1 1 auto; min-height: 0">
       <!-- Left Sidebar: folds by animating the wrapper's width, never by unmounting,
            so the tree keeps its state and the editor grows instead of jumping. -->
       <div
-        class="loqe-fold"
-        :class="{ 'loqe-fold--out': sidebarCollapsed, 'loqe-fold--dragging': isResizing }"
+        class="sql-fold"
+        :class="{ 'sql-fold--out': sidebarCollapsed, 'sql-fold--dragging': isResizing }"
         :style="{ width: sidebarCollapsed ? '0px' : sidebarWidth + 5 + 'px' }"
         :inert="sidebarCollapsed || undefined">
         <div
@@ -121,8 +119,8 @@
           ">
           <!-- Object Browser Tree (primary content — takes remaining space) -->
           <div style="flex: 1; min-height: 0; overflow: hidden">
-            <LoQENavigationTree
-              :attached-catalogs="loqe.attachedCatalogs.value"
+            <SqlNavigationTree
+              :attached-catalogs="sqlEngine.attachedCatalogs.value"
               @item-selected="handleTreeItemSelected"
               @attach-warehouse="handleAutoAttachWarehouse"
               @preview-table="handlePreviewTable"
@@ -206,7 +204,7 @@
                 <v-card-text class="pa-3">
                   <!-- Not initialised hint -->
                   <v-alert
-                    v-if="!loqe.isInitialized.value && !loqe.isInitializing.value"
+                    v-if="!sqlEngine.isInitialized.value && !sqlEngine.isInitializing.value"
                     type="info"
                     variant="tonal"
                     class="mb-3">
@@ -215,12 +213,12 @@
                       <strong>Execute</strong>
                       or call
                       <code>initialize()</code>
-                      to start the LoQE engine.
+                      to start the SQL engine.
                     </div>
                   </v-alert>
 
                   <!-- Fold + query tabs: the tabs name what the editor holds -->
-                  <div class="loqe-tabs-row d-flex align-center">
+                  <div class="sql-tabs-row d-flex align-center">
                     <v-tooltip
                       location="bottom"
                       :text="sidebarCollapsed ? 'Show explorer' : 'Hide explorer'">
@@ -243,20 +241,45 @@
                       v-model="activeTabIndex"
                       color="primary"
                       density="compact"
-                      class="loqe-query-tabs flex-grow-1"
+                      class="sql-query-tabs flex-grow-1"
                       style="min-width: 0"
                       show-arrows>
+                      <!-- A div, not a button: Firefox starts no drag from a <button>. -->
                       <v-tab
-                        v-for="(tab, index) in currentLoqeTabs"
+                        v-for="(tab, index) in currentSqlTabs"
                         :key="tab.id"
                         :value="index"
+                        tag="div"
+                        tabindex="0"
                         class="text-none"
-                        title="Double-click to rename"
+                        :class="{
+                          'sql-tab--dragging': drag.id === tab.id,
+                          'sql-tab--drop-before': drag.overId === tab.id && drag.before,
+                          'sql-tab--drop-after': drag.overId === tab.id && !drag.before,
+                        }"
+                        title="Double-click to rename, drag to move"
+                        draggable="true"
                         @click="handleTabClick(tab.id)"
-                        @contextmenu.prevent="openTabMenu($event, index, tab.id)">
+                        @contextmenu.prevent="openTabMenu($event, index, tab.id)"
+                        @dragstart="onTabDragStart($event, tab.id)"
+                        @dragover="onTabDragOver($event, tab.id)"
+                        @dragleave="onTabDragLeave(tab.id)"
+                        @drop.prevent="onTabDrop(tab.id)"
+                        @dragend="onTabDragEnd">
+                        <!-- Pinned: a pin instead of the close button; clicking it unpins. -->
                         <v-icon
+                          v-if="tab.pinned"
+                          size="16"
+                          class="sql-tab-pin mr-1"
+                          :aria-label="`Unpin ${tab.name}`"
+                          title="Unpin"
+                          @click.stop="setPinned(tab.id, false)">
+                          mdi-pin
+                        </v-icon>
+                        <v-icon
+                          v-else
                           size="18"
-                          class="loqe-tab-close mr-1"
+                          class="sql-tab-close mr-1"
                           :aria-label="`Close ${tab.name}`"
                           @click.stop="handleCloseTab(tab.id)">
                           mdi-close
@@ -273,20 +296,21 @@
                             <v-icon
                               v-bind="menuProps"
                               size="18"
-                              class="loqe-tab-menu ml-2"
+                              class="sql-tab-menu ml-2"
                               :aria-label="`Actions for ${tab.name}`"
                               @click.stop="selectTab(index, tab.id)">
                               mdi-dots-vertical
                             </v-icon>
                           </template>
                           <v-list density="compact" min-width="200">
-                            <v-list-item
-                              v-for="item in tabActions"
-                              :key="item.title"
-                              :prepend-icon="item.icon"
-                              :title="item.title"
-                              :disabled="item.disabled()"
-                              @click="item.run()"></v-list-item>
+                            <template v-for="item in tabActions" :key="item.title">
+                              <v-divider v-if="item.divider" class="my-1" />
+                              <v-list-item
+                                :prepend-icon="item.icon"
+                                :title="item.title"
+                                :disabled="item.disabled"
+                                @click="item.run()"></v-list-item>
+                            </template>
                           </v-list>
                         </v-menu>
                       </v-tab>
@@ -306,61 +330,69 @@
                     <!-- Right-click a tab: the same menu as its ⋮. -->
                     <v-menu v-model="tabMenu.open" :target="[tabMenu.x, tabMenu.y]">
                       <v-list density="compact" min-width="200">
-                        <v-list-item
-                          v-for="item in tabActions"
-                          :key="item.title"
-                          :prepend-icon="item.icon"
-                          :title="item.title"
-                          :disabled="item.disabled()"
-                          @click="item.run()"></v-list-item>
+                        <template v-for="item in tabActions" :key="item.title">
+                          <v-divider v-if="item.divider" class="my-1" />
+                          <v-list-item
+                            :prepend-icon="item.icon"
+                            :title="item.title"
+                            :disabled="item.disabled"
+                            @click="item.run()"></v-list-item>
+                        </template>
                       </v-list>
                     </v-menu>
                   </div>
 
                   <!-- Editor toolbar: what acts on the query -->
-                  <div class="loqe-editor-toolbar d-flex align-center ga-1">
+                  <div class="sql-editor-toolbar d-flex align-center ga-1">
                     <!-- What is used all the time stays visible; .sql files are under SQL. -->
                     <v-tooltip location="bottom" :text="`Format (${keys.format})`">
                       <template #activator="{ props: tooltipProps }">
                         <v-btn
                           v-bind="tooltipProps"
                           prepend-icon="mdi-auto-fix"
+                          aria-label="Format"
                           density="comfortable"
                           variant="text"
                           class="text-none"
-                          :disabled="loqe.isInitializing.value"
+                          :disabled="sqlEngine.isInitializing.value"
                           @click="formatSQL()">
-                          Format
+                          <span class="sql-tb-label">Format</span>
                         </v-btn>
                       </template>
                     </v-tooltip>
                     <v-btn
                       prepend-icon="mdi-content-copy"
+                      aria-label="Copy"
+                      title="Copy"
                       density="comfortable"
                       variant="text"
                       class="text-none"
                       @click="copySQL()">
-                      Copy
+                      <span class="sql-tb-label">Copy</span>
                     </v-btn>
                     <v-btn
                       prepend-icon="mdi-eraser"
+                      aria-label="Clear"
+                      title="Clear"
                       density="comfortable"
                       variant="text"
                       class="text-none"
-                      :disabled="loqe.isInitializing.value || !sqlQuery.trim()"
+                      :disabled="sqlEngine.isInitializing.value || !sqlQuery.trim()"
                       @click="sqlEditorRef?.clearContent()">
-                      Clear
+                      <span class="sql-tb-label">Clear</span>
                     </v-btn>
                     <v-menu location="bottom start">
                       <template #activator="{ props: menuProps }">
                         <v-btn
                           v-bind="menuProps"
                           prepend-icon="mdi-file-document-outline"
+                          aria-label=".sql files"
+                          title=".sql files"
                           append-icon="mdi-menu-down"
                           density="comfortable"
                           variant="text"
                           class="text-none">
-                          SQL
+                          <span class="sql-tb-label">SQL</span>
                         </v-btn>
                       </template>
                       <v-list density="compact" min-width="240">
@@ -398,14 +430,54 @@
                           @click="showShortcuts = true"></v-btn>
                       </template>
                     </v-tooltip>
+                    <!-- Where the query runs; Remote is shown, not yet available. -->
+                    <!-- Controlled: only Browser can be chosen, so a click on Remote leaves it as is. -->
+                    <v-btn-toggle
+                      :model-value="sqlEngine.store.runOn"
+                      mandatory
+                      density="compact"
+                      variant="outlined"
+                      divided
+                      rounded="lg"
+                      color="primary"
+                      class="sql-run-on mr-2"
+                      aria-label="Run on"
+                      @update:model-value="
+                        (v: SqlRunTarget) => v === 'browser' && (sqlEngine.store.runOn = v)
+                      ">
+                      <v-btn
+                        value="browser"
+                        density="comfortable"
+                        class="text-none"
+                        prepend-icon="mdi-web"
+                        aria-label="Browser"
+                        title="Run in this browser (DuckDB WASM)">
+                        <span class="sql-tb-label sql-tb-label--run-on">Browser</span>
+                      </v-btn>
+                      <!-- Not `disabled`: a disabled button gets no hover, and a wrapper
+                           around it breaks the group's borders. It only looks disabled. -->
+                      <v-btn
+                        value="remote"
+                        density="comfortable"
+                        class="text-none sql-run-on__soon"
+                        prepend-icon="mdi-server-network"
+                        aria-label="Remote (coming soon)"
+                        aria-disabled="true"
+                        :ripple="false">
+                        <span class="sql-tb-label sql-tb-label--run-on">Remote</span>
+                        <v-tooltip activator="parent" location="bottom">
+                          Remote execution — coming soon
+                        </v-tooltip>
+                      </v-btn>
+                    </v-btn-toggle>
                     <v-btn
-                      v-if="loqe.isQuerying.value"
+                      v-if="sqlEngine.isQuerying.value"
                       variant="tonal"
                       density="comfortable"
                       color="error"
                       class="text-none"
                       title="Cancel (Esc)"
-                      @click="loqe.cancelQuery()">
+                      @click="sqlEngine.cancelQuery()">
                       <v-icon start>mdi-stop</v-icon>
                       Cancel
                     </v-btn>
@@ -418,7 +490,7 @@
                           class="text-none"
                           :color="sqlQuery.trim() ? 'primary' : undefined"
                           @click="executeQuery()"
-                          :disabled="!sqlQuery.trim() || loqe.isInitializing.value">
+                          :disabled="!sqlQuery.trim() || sqlEngine.isInitializing.value">
                           <v-icon start>mdi-play</v-icon>
                           {{ hasSelection ? 'Run selection' : 'Run' }}
                         </v-btn>
@@ -428,15 +500,15 @@
 
                   <!-- History of this tab's runs beside the editor -->
                   <div class="d-flex" style="min-height: 0">
-                    <LoQEHistoryRail
+                    <SqlHistoryRail
                       v-model:expanded="historyRailExpanded"
                       :entries="tabHistory"
                       :style="{ height: editorHeight + 'vh' }"
                       @replace="replaceFromHistory"
                       @open-new-tab="openHistoryInNewTab"
                       @insert="insertFromHistory"
-                      @rename="loqe.store.renameHistoryEntry"
-                      @delete="loqe.store.removeHistoryEntry" />
+                      @rename="sqlEngine.store.renameHistoryEntry"
+                      @delete="sqlEngine.store.removeHistoryEntry" />
                     <!-- A .sql file dropped anywhere here opens in a new tab (the editor
                          hands its file drops over; text from the tree is inserted as before). -->
                     <div
@@ -445,8 +517,8 @@
                       @drop="onFileDrop">
                       <!-- SQL Editor — fun loader while engine initialises -->
                       <div
-                        v-if="loqe.isInitializing.value"
-                        class="loqe-skeleton-editor d-flex flex-column align-center justify-center"
+                        v-if="sqlEngine.isInitializing.value"
+                        class="sql-skeleton-editor d-flex flex-column align-center justify-center"
                         :style="{ minHeight: editorHeight + 'vh', overflow: 'hidden' }">
                         <l-helix
                           size="45"
@@ -466,23 +538,23 @@
                         :min-height="editorHeight + 'vh'"
                         @click="updateCursorPosition"
                         @keyup="updateCursorPosition"
-                        :running="loqe.isQuerying.value"
+                        :running="sqlEngine.isQuerying.value"
                         file-drop
                         @drop-files="openSqlFiles"
                         @run="executeQuery()"
                         @run-statement="runStatementAtCursor"
-                        @cancel="loqe.cancelQuery()" />
+                        @cancel="sqlEngine.cancelQuery()" />
                     </div>
                   </div>
 
                   <!-- Status bar: where the cursor is and what Run would do -->
                   <div
-                    v-if="!loqe.isInitializing.value"
-                    class="loqe-status-bar d-flex align-center ga-3 text-caption">
+                    v-if="!sqlEngine.isInitializing.value"
+                    class="sql-status-bar d-flex align-center ga-3 text-caption">
                     <span>Ln {{ cursorLineCol.line }}, Col {{ cursorLineCol.col }}</span>
                     <span v-if="statementCount > 1">{{ statementCount }} statements</span>
                     <span v-if="hasSelection">selection</span>
-                    <span v-if="fileMessage" class="loqe-file-message" role="status">
+                    <span v-if="fileMessage" class="sql-file-message" role="status">
                       {{ fileMessage }}
                     </span>
                   </div>
@@ -567,31 +639,6 @@
                       @click="toggleColumnDocs">
                       Field docs
                     </v-btn>
-                    <v-btn-toggle
-                      v-if="activeResult"
-                      v-model="activeView"
-                      mandatory
-                      density="compact"
-                      variant="outlined"
-                      divided
-                      rounded="lg"
-                      color="primary"
-                      class="loqe-view-toggle">
-                      <v-btn
-                        value="table"
-                        density="comfortable"
-                        class="text-none"
-                        prepend-icon="mdi-table">
-                        Table
-                      </v-btn>
-                      <v-btn
-                        value="chart"
-                        density="comfortable"
-                        class="text-none"
-                        prepend-icon="mdi-chart-bar">
-                        Chart
-                      </v-btn>
-                    </v-btn-toggle>
                   </div>
 
                   <!-- Memory Warning -->
@@ -653,7 +700,7 @@
                   </v-tabs>
 
                   <!-- Results Table -->
-                  <v-card v-if="activeResult && activeView === 'table'" variant="outlined">
+                  <v-card v-if="activeResult" variant="outlined">
                     <v-card-text class="pa-0" style="overflow-x: auto">
                       <!-- Truncation warning -->
                       <v-alert
@@ -674,7 +721,7 @@
                         :height="tableHeight"
                         density="compact"
                         fixed-header
-                        class="text-caption loqe-result-table"
+                        class="text-caption sql-result-table"
                         item-height="28">
                         <template
                           v-for="h in resultHeaders"
@@ -733,13 +780,6 @@
                     </div>
                   </v-card>
 
-                  <!-- Report Builder Panel -->
-                  <ReportBuilderPanel
-                    v-if="activeView === 'chart' && activeResult"
-                    :result="activeResult"
-                    :sql="lastExecutedSql"
-                    class="mt-2" />
-
                   <!-- Query running state: on the statement that is running, not
                        under another statement's result. -->
                   <v-card
@@ -764,7 +804,9 @@
 
                   <!-- Empty state -->
                   <v-empty-state
-                    v-else-if="loqe.isInitialized.value && !loqe.isQuerying.value && !hasAnyResults"
+                    v-else-if="
+                      sqlEngine.isInitialized.value && !sqlEngine.isQuerying.value && !hasAnyResults
+                    "
                     icon="mdi-database-off-outline"
                     title="No Results"
                     text="Execute a query to see results here"></v-empty-state>
@@ -777,16 +819,16 @@
     </div>
 
     <!-- ── History view: every run, from every tab ─────────────────── -->
-    <div v-if="loqe.store.view === 'history'" style="flex: 1 1 auto; min-height: 0">
-      <LoQEHistoryView
-        :entries="loqe.store.queryHistory"
+    <div v-if="sqlEngine.store.view === 'history'" style="flex: 1 1 auto; min-height: 0">
+      <SqlHistoryView
+        :entries="sqlEngine.store.queryHistory"
         :tab-names="tabNames"
         @go-to-tab="historyGoToTab"
         @open-new-tab="historyOpenNewTab"
         @replace="historyReplace"
-        @rename="loqe.store.renameHistoryEntry"
-        @delete="loqe.store.removeHistoryEntry"
-        @clear="loqe.store.clearHistory()" />
+        @rename="sqlEngine.store.renameHistoryEntry"
+        @delete="sqlEngine.store.removeHistoryEntry"
+        @clear="sqlEngine.store.clearHistory()" />
     </div>
 
     <!-- ── Install Extension Dialog ──────────────────────────────── -->
@@ -827,7 +869,7 @@
       <v-card>
         <v-card-title class="text-subtitle-1 d-flex align-center py-3">
           <v-icon color="warning" class="mr-2">mdi-alert</v-icon>
-          Reset LoQE Engine?
+          Reset SQL Engine?
         </v-card-title>
         <v-card-text>
           <p>
@@ -886,7 +928,7 @@
             <tbody>
               <tr v-for="row in shortcutRows" :key="row.action">
                 <td style="width: 40%; white-space: nowrap">
-                  <kbd class="loqe-kbd">{{ row.keys }}</kbd>
+                  <kbd class="sql-kbd">{{ row.keys }}</kbd>
                 </td>
                 <td>{{ row.action }}</td>
               </tr>
@@ -940,17 +982,34 @@
         </v-card-title>
         <v-card-text>
           <p class="mb-2">
-            Are you sure you want to close all tabs except "{{ tabToKeep?.name }}"?
+            Close the other tabs and keep "{{ tabToKeep?.name }}"?
+            <template v-if="otherPinnedCount > 0 && !closeOthersIncludePinned">
+              Pinned tabs stay.
+            </template>
           </p>
           <p class="text-body-2 text-medium-emphasis mb-0">
-            {{ otherTabsCount }} tab{{ otherTabsCount !== 1 ? 's' : '' }} will be permanently
-            deleted and cannot be recovered.
+            <template v-if="otherTabsCount > 0">
+              {{ otherTabsCount }} tab{{ otherTabsCount !== 1 ? 's' : '' }} will be permanently
+              deleted and cannot be recovered.
+            </template>
+            <template v-else>All other tabs are pinned; tick below to close them too.</template>
           </p>
+          <v-checkbox
+            v-if="otherPinnedCount > 0"
+            v-model="closeOthersIncludePinned"
+            :label="`Also close pinned tabs (${otherPinnedCount})`"
+            density="compact"
+            hide-details
+            class="mt-2" />
         </v-card-text>
         <v-card-actions>
           <v-spacer />
           <v-btn variant="text" @click="cancelCloseOtherTabs">Cancel</v-btn>
-          <v-btn color="error" variant="elevated" @click="confirmCloseOtherTabs">
+          <v-btn
+            color="error"
+            variant="elevated"
+            :disabled="otherTabsCount === 0"
+            @click="confirmCloseOtherTabs">
             Close Other Tabs
           </v-btn>
         </v-card-actions>
@@ -1105,17 +1164,17 @@ import {
   computed,
   watch,
 } from 'vue';
-import { useLoQE } from '../composables/useLoQE';
+import { useSqlEngine } from '../composables/useSqlEngine';
 import { useUserStore } from '../stores/user';
-import { useVisualStore } from '../stores/visual';
+import { useVisualStore, type SqlTab } from '../stores/visual';
 import { useCsvDownload } from '../composables/useCsvDownload';
 import { useCellViewer } from '../composables/useCellViewer';
 import { useDuckDBSettingsStore } from '../stores/duckdbSettings';
-import { useLoQEStore } from '../stores/loqe';
+import { useSqlStore, type SqlRunTarget } from '../stores/sql';
 import { useFunctions } from '../plugins/functions';
 import { stsDisabled } from '../common/vendedCredentials';
 import { Type } from '../common/enums';
-import type { LoQEHistoryEntry, LoQEQueryResult } from '../composables/loqe/types';
+import type { SqlHistoryEntry, SqlQueryResult } from '../composables/sql/types';
 import {
   ident,
   isKeyword,
@@ -1129,7 +1188,7 @@ import {
   tableIdent,
   userSql,
   type Sql,
-} from '../composables/loqe/sql';
+} from '../composables/sql/sql';
 import type {
   TableMetadataWritable,
   ViewMetadataWritable,
@@ -1144,12 +1203,12 @@ import type {
   SqlViewRepresentation,
 } from '../gen/iceberg/types.gen';
 import SqlEditor from './SqlEditor.vue';
-import LoQENavigationTree from './LoQENavigationTree.vue';
+import SqlNavigationTree from './SqlNavigationTree.vue';
 import DuckDBSettingsDialog from './DuckDBSettingsDialog.vue';
 import EngineErrorAlert from './EngineErrorAlert.vue';
-import LoQEHistoryRail from './LoQEHistoryRail.vue';
-import LoQEHistoryView from './LoQEHistoryView.vue';
-import { treeItemSql } from '../composables/loqe/treeItemSql';
+import SqlHistoryRail from './SqlHistoryRail.vue';
+import SqlHistoryView from './SqlHistoryView.vue';
+import { treeItemSql } from '../composables/sql/treeItemSql';
 import {
   downloadText,
   isSqlFile,
@@ -1157,11 +1216,10 @@ import {
   tabFileName,
   tabNameFromFile,
   tabToSql,
-} from '../composables/loqe/sqlFile';
-import { errorLocation, splitEngineError } from '../composables/loqe/queryError';
+} from '../composables/sql/sqlFile';
+import { errorLocation, splitEngineError } from '../composables/sql/queryError';
 import CellValue from './CellValue.vue';
 import CellValueDialog from './CellValueDialog.vue';
-import ReportBuilderPanel from './ReportBuilderPanel.vue';
 import { helix, hourglass } from 'ldrs';
 
 helix.register();
@@ -1196,17 +1254,17 @@ const functions = useFunctions();
 // Click-to-view for long / JSON cells (shared with the table preview grid).
 const { cellDialog, openCell } = useCellViewer();
 
-// ── LoQE composable ──────────────────────────────────────────────────
+// ── SQL composable ──────────────────────────────────────────────────
 
-const loqe = useLoQE({
+const sqlEngine = useSqlEngine({
   baseUrlPrefix: props.baseUrlPrefix || appConfig.baseUrlPrefix || '',
   maxConnections: props.maxConnections,
 });
 
 // ── Local state ───────────────────────────────────────────────────────
 
-// Use a fixed key for LoQE SQL tabs in the visual store
-const LOQE_TAB_KEY = '__loqe__';
+// Use a fixed key for the SQL page's tabs in the visual store
+const SQL_TAB_KEY = '__sql__';
 
 const sqlQuery = ref('');
 const sqlEditorRef = ref<InstanceType<typeof SqlEditor> | null>(null);
@@ -1215,7 +1273,7 @@ const hasSelection = ref(false);
 const editorSchema = ref<Record<string, any> | undefined>(undefined);
 
 /** Stable reference for the lazy completions callback */
-const lazyFetchCompletions = (qualifier: string) => loqe.fetchCompletionItems(qualifier);
+const lazyFetchCompletions = (qualifier: string) => sqlEngine.fetchCompletionItems(qualifier);
 
 /** 1-based line and column of the cursor, for the status bar. */
 const cursorLineCol = computed(() => {
@@ -1235,6 +1293,8 @@ const newTabName = ref('');
 const renameError = ref('');
 const showCloseOtherTabsDialog = ref(false);
 const tabToKeep = ref<{ id: string; name: string } | null>(null);
+/** Whether "Close other tabs" closes pinned tabs too. */
+const closeOthersIncludePinned = ref(false);
 const lastExecutedTabName = ref('');
 
 // Preview dialog state
@@ -1246,7 +1306,7 @@ const previewTableHeight = computed(() =>
   Math.min(400, 40 + Math.max(previewItems.value.length, 1) * 36 + 14),
 );
 const isPreviewLoading = ref(false);
-const previewResult = ref<LoQEQueryResult | null>(null);
+const previewResult = ref<SqlQueryResult | null>(null);
 const previewError = ref<string | null>(null);
 const previewTitle = ref('');
 const previewTablePath = shallowRef<Sql | null>(null);
@@ -1294,7 +1354,7 @@ let ddlRequestToken = 0;
 // Multi-result state (one entry per statement when running multiple queries)
 interface ResultEntry {
   label: string;
-  result: LoQEQueryResult | null;
+  result: SqlQueryResult | null;
   error: string | null;
   /** Character offset of the statement in the source text (for highlighting). */
   from: number;
@@ -1304,7 +1364,6 @@ interface ResultEntry {
 }
 const queryResults = ref<ResultEntry[]>([]);
 const activeResultTab = ref(0);
-const activeView = ref<'table' | 'chart'>('table');
 const lastExecutedSql = ref('');
 /** Where the last run's source text starts in the editor, so result tabs highlight the right span. */
 const lastRunOffset = ref(0);
@@ -1334,15 +1393,15 @@ const runShortcutHint = `${keys.run} run · ${keys.runStatement} run statement a
 
 // ── Per-tab history rail ──────────────────────────────────────────────
 
-const activeTabId = computed(() => currentLoqeTabs.value[activeTabIndex.value]?.id);
+const activeTabId = computed(() => currentSqlTabs.value[activeTabIndex.value]?.id);
 const tabHistory = computed(() =>
-  activeTabId.value ? loqe.store.historyForTab(activeTabId.value) : [],
+  activeTabId.value ? sqlEngine.store.historyForTab(activeTabId.value) : [],
 );
 const historyRailExpanded = computed({
-  get: () => loqe.store.historyRailExpanded,
-  set: (value: boolean) => (loqe.store.historyRailExpanded = value),
+  get: () => sqlEngine.store.historyRailExpanded,
+  set: (value: boolean) => (sqlEngine.store.historyRailExpanded = value),
 });
-const tabNames = computed(() => new Map(currentLoqeTabs.value.map((t) => [t.id, t.name])));
+const tabNames = computed(() => new Map(currentSqlTabs.value.map((t) => [t.id, t.name])));
 
 /** Put a past query in the editor in place of its text, to adjust before running; undo brings the old text back. */
 function replaceFromHistory(text: string) {
@@ -1355,7 +1414,7 @@ function replaceFromHistory(text: string) {
  * editor follows the store's active tab, so setting the editor alone would be
  * overwritten by the new tab's empty content.
  */
-function openHistoryInNewTab(entry: LoQEHistoryEntry) {
+function openHistoryInNewTab(entry: SqlHistoryEntry) {
   const text = entry.sql;
   const d = new Date(entry.executedAt);
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -1370,14 +1429,14 @@ function openHistoryInNewTab(entry: LoQEHistoryEntry) {
  * `wanted (2)` and so on; it becomes the active tab.
  */
 function openInNewTab(wanted: string, text: string) {
-  const taken = new Set(currentLoqeTabs.value.map((t) => t.name));
+  const taken = new Set(currentSqlTabs.value.map((t) => t.name));
   let name = wanted;
   for (let n = 2; taken.has(name); n++) name = `${wanted} (${n})`;
 
-  const tab = visualStore.addSqlTab(LOQE_TAB_KEY);
-  visualStore.renameSqlTab(LOQE_TAB_KEY, tab.id, name);
-  visualStore.updateSqlTabContent(LOQE_TAB_KEY, tab.id, text);
-  activeTabIndex.value = currentLoqeTabs.value.length - 1;
+  const tab = visualStore.addSqlTab(SQL_TAB_KEY);
+  visualStore.renameSqlTab(SQL_TAB_KEY, tab.id, name);
+  visualStore.updateSqlTabContent(SQL_TAB_KEY, tab.id, text);
+  activeTabIndex.value = currentSqlTabs.value.length - 1;
   sqlQuery.value = text;
 }
 
@@ -1399,13 +1458,13 @@ function noteFiles(text: string) {
 /** The active tab's SQL as `<tab-name>.sql`, the tab's name as a comment header. */
 function downloadTab() {
   if (!sqlQuery.value.trim()) return;
-  const name = currentLoqeTabs.value[activeTabIndex.value]?.name ?? '';
+  const name = currentSqlTabs.value[activeTabIndex.value]?.name ?? '';
   downloadText(tabFileName(name), tabToSql(name, sqlQuery.value));
 }
 
 /**
  * Open each `.sql` (or plain-text) file in a new tab named after the file,
- * without the header LoQE writes on export. Other files are skipped with a
+ * without the header SQL writes on export. Other files are skipped with a
  * note in the status bar.
  */
 async function openSqlFiles(files: File[]) {
@@ -1466,23 +1525,23 @@ function onFileDrop(event: DragEvent) {
 // Every action that puts a query in front of the reader also takes them to it.
 
 function historyGoToTab(tabId: string) {
-  loqe.store.view = 'editor';
+  sqlEngine.store.view = 'editor';
   goToTab(tabId);
 }
 
-function historyOpenNewTab(entry: LoQEHistoryEntry) {
-  loqe.store.view = 'editor';
+function historyOpenNewTab(entry: SqlHistoryEntry) {
+  sqlEngine.store.view = 'editor';
   openHistoryInNewTab(entry);
 }
 
 function historyReplace(sql: string) {
-  loqe.store.view = 'editor';
+  sqlEngine.store.view = 'editor';
   loadFromHistory(sql);
 }
 
 /** Switch to the tab that ran a query, while it is still open, as a tab click does. */
 function goToTab(tabId: string) {
-  if (currentLoqeTabs.value.some((t) => t.id === tabId)) handleTabClick(tabId);
+  if (currentSqlTabs.value.some((t) => t.id === tabId)) handleTabClick(tabId);
 }
 
 function insertFromHistory(text: string) {
@@ -1495,9 +1554,9 @@ function insertFromHistory(text: string) {
  * marks the event handled); an open dialog or menu keeps Esc for closing.
  */
 function cancelOnEscape(event: KeyboardEvent) {
-  if (event.key !== 'Escape' || event.defaultPrevented || !loqe.isQuerying.value) return;
+  if (event.key !== 'Escape' || event.defaultPrevented || !sqlEngine.isQuerying.value) return;
   if (document.querySelector('.v-overlay--active')) return;
-  loqe.cancelQuery();
+  sqlEngine.cancelQuery();
 }
 onMounted(() => window.addEventListener('keydown', cancelOnEscape));
 onBeforeUnmount(() => window.removeEventListener('keydown', cancelOnEscape));
@@ -1530,28 +1589,162 @@ function openTabMenu(e: MouseEvent, index: number, tabId: string) {
   tabMenu.open = true;
 }
 function renameActiveTab() {
-  const tab = currentLoqeTabs.value[activeTabIndex.value];
+  const tab = currentSqlTabs.value[activeTabIndex.value];
   if (tab) startRenameTab(tab.id, tab.name);
 }
 
-/** What a tab's menu (⋮ and right-click) offers; .sql download is under SQL. */
-const tabActions = [
-  {
-    title: 'Rename',
-    icon: 'mdi-pencil-outline',
-    disabled: () => false,
-    run: () => renameActiveTab(),
-  },
-  {
-    title: 'Close other tabs',
-    icon: 'mdi-close-box-multiple-outline',
-    disabled: () => currentLoqeTabs.value.length <= 1,
-    run: () => handleCloseOtherTabs(currentLoqeTabs.value[activeTabIndex.value]?.id),
-  },
-];
+/**
+ * What a tab's menu (⋮ and right-click) offers, for the active tab (opening the
+ * menu activates its tab); .sql download is under SQL.
+ */
+const tabActions = computed(() => {
+  const tabs = currentSqlTabs.value;
+  const index = activeTabIndex.value;
+  const tab = tabs[index];
+  const pinned = !!tab?.pinned;
+  const sameGroup = (t: SqlTab) => !!t.pinned === pinned;
+  const actions: {
+    title: string;
+    icon: string;
+    disabled: boolean;
+    divider?: boolean;
+    run: () => void;
+  }[] = [
+    { title: 'Rename', icon: 'mdi-pencil-outline', disabled: !tab, run: renameActiveTab },
+    {
+      title: pinned ? 'Unpin tab' : 'Pin tab',
+      icon: pinned ? 'mdi-pin-off-outline' : 'mdi-pin-outline',
+      disabled: !tab,
+      run: () => tab && setPinned(tab.id, !pinned),
+    },
+    {
+      title: 'Move left',
+      icon: 'mdi-arrow-left',
+      divider: true,
+      disabled: !tab || index === 0 || !sameGroup(tabs[index - 1]),
+      run: () => tab && moveTab(tab.id, index - 1),
+    },
+    {
+      title: 'Move right',
+      icon: 'mdi-arrow-right',
+      disabled: !tab || index === tabs.length - 1 || !sameGroup(tabs[index + 1]),
+      run: () => tab && moveTab(tab.id, index + 1),
+    },
+    {
+      // Whether pinned tabs go too is asked in the confirmation.
+      title: 'Close other tabs',
+      icon: 'mdi-close-box-multiple-outline',
+      divider: true,
+      disabled: tabs.length <= 1,
+      run: () => tab && handleCloseOtherTabs(tab.id),
+    },
+  ];
+  return actions;
+});
+
+// ── Pin and move ──────────────────────────────────────────────────────
+
+/** After the order changed, point the tab bar at the same active tab again. */
+function syncActiveTabIndex() {
+  const active = visualStore.getActiveSqlTab(SQL_TAB_KEY);
+  if (active) activeTabIndex.value = currentSqlTabs.value.findIndex((t) => t.id === active.id);
+}
+
+function setPinned(tabId: string, pinned: boolean) {
+  visualStore.setSqlTabPinned(SQL_TAB_KEY, tabId, pinned);
+  syncActiveTabIndex();
+}
+
+function moveTab(tabId: string, toIndex: number) {
+  visualStore.moveSqlTab(SQL_TAB_KEY, tabId, toIndex);
+  syncActiveTabIndex();
+}
+
+/** Drag to reorder: the drop lands before or after the tab under the pointer. */
+const drag = reactive<{ id: string | null; overId: string | null; before: boolean }>({
+  id: null,
+  overId: null,
+  before: true,
+});
+
+function onTabDragStart(e: DragEvent, tabId: string) {
+  drag.id = tabId;
+  if (e.dataTransfer) {
+    e.dataTransfer.effectAllowed = 'move';
+    // Firefox starts no drag without data.
+    e.dataTransfer.setData('text/plain', tabId);
+    setTabDragImage(e.dataTransfer, e.currentTarget as HTMLElement, tabId);
+  }
+}
+
+/**
+ * The browser's own drag image is a see-through copy of the tab: over the tab
+ * bar the names run into each other. Drag an opaque chip with the name instead.
+ */
+function setTabDragImage(dt: DataTransfer, tabEl: HTMLElement, tabId: string) {
+  const name = currentSqlTabs.value.find((t) => t.id === tabId)?.name ?? '';
+  const chip = document.createElement('div');
+  chip.textContent = name;
+  const style = getComputedStyle(tabEl);
+  // On <body> the theme's variables are not set: take the colours from the tab.
+  const themeVar = (name: string) => style.getPropertyValue(`--v-theme-${name}`).trim();
+  Object.assign(chip.style, {
+    position: 'fixed',
+    top: '-1000px',
+    left: '-1000px',
+    padding: '6px 12px',
+    borderRadius: '6px',
+    font: style.font,
+    whiteSpace: 'nowrap',
+    background: `rgb(${themeVar('surface')})`,
+    color: `rgb(${themeVar('on-surface')})`,
+    border: `1px solid rgb(${themeVar('primary')})`,
+    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.25)',
+  });
+  // On <body>: inside the tab bar a transformed, clipped parent could blank it.
+  document.body.appendChild(chip);
+  dt.setDragImage(chip, 16, 16);
+  // The image is taken now; the element is no longer needed.
+  setTimeout(() => chip.remove());
+}
+
+function onTabDragOver(e: DragEvent, tabId: string) {
+  if (!drag.id || drag.id === tabId) return;
+  const tabs = currentSqlTabs.value;
+  const dragged = tabs.find((t) => t.id === drag.id);
+  const over = tabs.find((t) => t.id === tabId);
+  // A tab stays in its group: no drop between pinned and unpinned ones.
+  if (!dragged || !over || !!dragged.pinned !== !!over.pinned) return;
+  e.preventDefault();
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+  const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+  drag.overId = tabId;
+  drag.before = e.clientX < box.left + box.width / 2;
+}
+
+function onTabDragLeave(tabId: string) {
+  if (drag.overId === tabId) drag.overId = null;
+}
+
+function onTabDrop(tabId: string) {
+  const id = drag.id;
+  if (id && id !== tabId) {
+    const tabs = currentSqlTabs.value;
+    const from = tabs.findIndex((t) => t.id === id);
+    let to = tabs.findIndex((t) => t.id === tabId) + (drag.before ? 0 : 1);
+    if (from < to) to -= 1; // the dragged tab leaves its old place first
+    moveTab(id, to);
+  }
+  onTabDragEnd();
+}
+
+function onTabDragEnd() {
+  drag.id = null;
+  drag.overId = null;
+}
 
 /** The currently visible result (driven by the active tab). */
-const activeResult = computed<LoQEQueryResult | null>(
+const activeResult = computed<SqlQueryResult | null>(
   () => queryResults.value[activeResultTab.value]?.result ?? null,
 );
 const activeError = computed<string | null>(
@@ -1562,7 +1755,7 @@ const hasAnyResults = computed(() => queryResults.value.length > 0);
 const activeState = computed<ResultEntry['state'] | null>(() => {
   const entry = queryResults.value[activeResultTab.value];
   if (entry) return entry.state;
-  return loqe.isQuerying.value ? 'running' : null;
+  return sqlEngine.isQuerying.value ? 'running' : null;
 });
 
 // Highlight the corresponding statement in the editor when the user switches result tabs
@@ -1603,8 +1796,8 @@ const extensionName = ref('');
 const isInstallingExt = ref(false);
 
 // Extensions list — driven by the persisted Pinia store (user-installed only)
-const loqeStore = useLoQEStore();
-const userExtensions = computed(() => loqeStore.installedExtensions);
+const sqlStore = useSqlStore();
+const userExtensions = computed(() => sqlStore.installedExtensions);
 
 // Memory monitoring
 const duckdbSettings = useDuckDBSettingsStore();
@@ -1635,11 +1828,11 @@ function refreshMemory() {
   heapLimitMB.value = duckdbSettings.getMemoryLimitMB();
   try {
     poolStats.value = {
-      size: loqe.engine.pool.size,
-      active: loqe.engine.pool.activeCount,
-      available: loqe.engine.pool.availableCount,
-      queued: loqe.engine.pool.queuedCount,
-      max: loqe.engine.pool.maxPoolSize,
+      size: sqlEngine.engine.pool.size,
+      active: sqlEngine.engine.pool.activeCount,
+      available: sqlEngine.engine.pool.availableCount,
+      queued: sqlEngine.engine.pool.queuedCount,
+      max: sqlEngine.engine.pool.maxPoolSize,
     };
   } catch {
     // Engine not initialised yet — keep previous values
@@ -1648,23 +1841,20 @@ function refreshMemory() {
 
 // ── Tab computed ──────────────────────────────────────────────────────
 
-const currentLoqeTabs = computed(() => visualStore.getSqlTabs(LOQE_TAB_KEY));
+const currentSqlTabs = computed(() => visualStore.getSqlTabs(SQL_TAB_KEY));
 
-const otherTabsCount = computed(() => {
-  if (!tabToKeep.value) return 0;
-  return currentLoqeTabs.value.length - 1;
-});
+const otherTabsCount = computed(() => (tabToKeep.value ? tabsClosedByCloseOthers.value.length : 0));
 
 // ── Tab management ────────────────────────────────────────────────────
 
 function handleAddTab() {
-  visualStore.addSqlTab(LOQE_TAB_KEY);
-  activeTabIndex.value = currentLoqeTabs.value.length - 1;
+  visualStore.addSqlTab(SQL_TAB_KEY);
+  activeTabIndex.value = currentSqlTabs.value.length - 1;
   sqlQuery.value = '';
 }
 
 function handleCloseTab(tabId: string) {
-  const tab = currentLoqeTabs.value.find((t) => t.id === tabId);
+  const tab = currentSqlTabs.value.find((t) => t.id === tabId);
   if (!tab) return;
   tabToClose.value = { id: tab.id, name: tab.name };
   showCloseTabDialog.value = true;
@@ -1677,10 +1867,10 @@ function cancelCloseTab() {
 
 function confirmCloseTab() {
   if (!tabToClose.value) return;
-  visualStore.removeSqlTab(LOQE_TAB_KEY, tabToClose.value.id);
-  const activeTab = visualStore.getActiveSqlTab(LOQE_TAB_KEY);
+  visualStore.removeSqlTab(SQL_TAB_KEY, tabToClose.value.id);
+  const activeTab = visualStore.getActiveSqlTab(SQL_TAB_KEY);
   if (activeTab) {
-    activeTabIndex.value = currentLoqeTabs.value.findIndex((t) => t.id === activeTab.id);
+    activeTabIndex.value = currentSqlTabs.value.findIndex((t) => t.id === activeTab.id);
     sqlQuery.value = activeTab.content;
   }
   showCloseTabDialog.value = false;
@@ -1703,14 +1893,14 @@ function cancelRename() {
 
 function confirmRename() {
   if (!tabToRename.value || !newTabName.value.trim()) return;
-  const isDuplicate = currentLoqeTabs.value.some(
+  const isDuplicate = currentSqlTabs.value.some(
     (tab) => tab.id !== tabToRename.value && tab.name === newTabName.value.trim(),
   );
   if (isDuplicate) {
     renameError.value = `A query with the name "${newTabName.value.trim()}" already exists. Please choose a different name.`;
     return;
   }
-  visualStore.renameSqlTab(LOQE_TAB_KEY, tabToRename.value, newTabName.value);
+  visualStore.renameSqlTab(SQL_TAB_KEY, tabToRename.value, newTabName.value);
   showRenameDialog.value = false;
   tabToRename.value = null;
   newTabName.value = '';
@@ -1718,11 +1908,24 @@ function confirmRename() {
 }
 
 function handleCloseOtherTabs(tabId: string) {
-  const tab = currentLoqeTabs.value.find((t) => t.id === tabId);
+  const tab = currentSqlTabs.value.find((t) => t.id === tabId);
   if (!tab) return;
   tabToKeep.value = { id: tab.id, name: tab.name };
+  closeOthersIncludePinned.value = false;
   showCloseOtherTabsDialog.value = true;
 }
+
+/** Other pinned tabs: the confirmation offers closing them only when there are some. */
+const otherPinnedCount = computed(
+  () => currentSqlTabs.value.filter((t) => t.id !== tabToKeep.value?.id && t.pinned).length,
+);
+
+/** The tabs "Close other tabs" would close: pinned ones only when asked. */
+const tabsClosedByCloseOthers = computed(() =>
+  currentSqlTabs.value.filter(
+    (t) => t.id !== tabToKeep.value?.id && (closeOthersIncludePinned.value || !t.pinned),
+  ),
+);
 
 function cancelCloseOtherTabs() {
   showCloseOtherTabsDialog.value = false;
@@ -1731,15 +1934,15 @@ function cancelCloseOtherTabs() {
 
 function confirmCloseOtherTabs() {
   if (!tabToKeep.value) return;
-  const tabsToClose = currentLoqeTabs.value.filter((t) => t.id !== tabToKeep.value!.id);
+  const tabsToClose = [...tabsClosedByCloseOthers.value];
   tabsToClose.forEach((tab) => {
-    visualStore.removeSqlTab(LOQE_TAB_KEY, tab.id);
+    visualStore.removeSqlTab(SQL_TAB_KEY, tab.id);
   });
-  visualStore.setActiveSqlTab(LOQE_TAB_KEY, tabToKeep.value.id);
-  const activeTab = visualStore.getActiveSqlTab(LOQE_TAB_KEY);
+  visualStore.setActiveSqlTab(SQL_TAB_KEY, tabToKeep.value.id);
+  const activeTab = visualStore.getActiveSqlTab(SQL_TAB_KEY);
   if (activeTab) {
     sqlQuery.value = activeTab.content;
-    activeTabIndex.value = 0;
+    syncActiveTabIndex();
   }
   showCloseOtherTabsDialog.value = false;
   tabToKeep.value = null;
@@ -1747,16 +1950,16 @@ function confirmCloseOtherTabs() {
 
 function handleTabClick(tabId: string) {
   // Save current tab's content before switching
-  const currentTab = visualStore.getActiveSqlTab(LOQE_TAB_KEY);
+  const currentTab = visualStore.getActiveSqlTab(SQL_TAB_KEY);
   if (currentTab) {
-    visualStore.updateSqlTabContent(LOQE_TAB_KEY, currentTab.id, sqlQuery.value);
+    visualStore.updateSqlTabContent(SQL_TAB_KEY, currentTab.id, sqlQuery.value);
   }
   // Switch to new tab
-  visualStore.setActiveSqlTab(LOQE_TAB_KEY, tabId);
-  const newTab = visualStore.getActiveSqlTab(LOQE_TAB_KEY);
+  visualStore.setActiveSqlTab(SQL_TAB_KEY, tabId);
+  const newTab = visualStore.getActiveSqlTab(SQL_TAB_KEY);
   if (newTab) {
     sqlQuery.value = newTab.content;
-    activeTabIndex.value = currentLoqeTabs.value.findIndex((t) => t.id === tabId);
+    activeTabIndex.value = currentSqlTabs.value.findIndex((t) => t.id === tabId);
   }
 }
 
@@ -1765,27 +1968,27 @@ function handleTabClick(tabId: string) {
 // not only clicks here. Read on the id alone: the auto-save below rewrites the
 // content on every keystroke.
 watch(
-  () => visualStore.getActiveSqlTab(LOQE_TAB_KEY)?.id,
+  () => visualStore.getActiveSqlTab(SQL_TAB_KEY)?.id,
   (id) => {
-    const tab = id && visualStore.getActiveSqlTab(LOQE_TAB_KEY);
+    const tab = id && visualStore.getActiveSqlTab(SQL_TAB_KEY);
     if (!tab) return;
-    activeTabIndex.value = currentLoqeTabs.value.findIndex((t) => t.id === tab.id);
+    activeTabIndex.value = currentSqlTabs.value.findIndex((t) => t.id === tab.id);
     if (sqlQuery.value !== tab.content) sqlQuery.value = tab.content;
   },
 );
 
 // Auto-save sqlQuery changes to active tab
 watch(sqlQuery, (newValue) => {
-  const activeTab = visualStore.getActiveSqlTab(LOQE_TAB_KEY);
+  const activeTab = visualStore.getActiveSqlTab(SQL_TAB_KEY);
   if (activeTab) {
-    visualStore.updateSqlTabContent(LOQE_TAB_KEY, activeTab.id, newValue);
+    visualStore.updateSqlTabContent(SQL_TAB_KEY, activeTab.id, newValue);
   }
 });
 
 // Seed top-level catalog names into the schema whenever catalogs change
 // so typing "catalog" shows in name completions. Everything else is lazy.
 watch(
-  () => loqe.attachedCatalogs.value,
+  () => sqlEngine.attachedCatalogs.value,
   (catalogs) => {
     if (!catalogs || catalogs.length === 0) return;
     const schema: Record<string, any> = {};
@@ -1804,7 +2007,7 @@ watch(
  * the selection, or the whole script when nothing is selected.
  */
 async function executeQuery(source?: { text: string; from: number }) {
-  if (loqe.isQuerying.value || loqe.isInitializing.value) return;
+  if (sqlEngine.isQuerying.value || sqlEngine.isInitializing.value) return;
   if (!source) {
     const selectedText = sqlEditorRef.value?.getSelectedText?.() ?? '';
     source = selectedText.trim()
@@ -1817,7 +2020,7 @@ async function executeQuery(source?: { text: string; from: number }) {
   lastRunOffset.value = source.from;
 
   // Track which tab executed this query
-  const activeTab = visualStore.getActiveSqlTab(LOQE_TAB_KEY);
+  const activeTab = visualStore.getActiveSqlTab(SQL_TAB_KEY);
   if (activeTab) {
     lastExecutedTabName.value = activeTab.name;
   }
@@ -1834,8 +2037,8 @@ async function executeQuery(source?: { text: string; from: number }) {
   activeResultTab.value = 0;
   columnDocs.value = {};
   showColumnDocs.value = false;
-  loqe.lastResult.value = null;
-  loqe.error.value = null;
+  sqlEngine.lastResult.value = null;
+  sqlEngine.error.value = null;
 
   // Split input into individual statements, keeping track of positions
   // so we can highlight the relevant statement when the user clicks a tab.
@@ -1867,10 +2070,10 @@ async function executeQuery(source?: { text: string; from: number }) {
     entry.state = 'running';
     if (shown) activeResultTab.value = i;
     try {
-      entry.result = await loqe.query(statement, { tabId: activeTab?.id });
+      entry.result = await sqlEngine.query(statement, { tabId: activeTab?.id });
       entry.state = 'done';
     } catch {
-      const message = loqe.error.value;
+      const message = sqlEngine.error.value;
       entry.error = message;
       entry.state = 'done';
       // Cancel stops the script, not only the statement it caught running.
@@ -1879,7 +2082,7 @@ async function executeQuery(source?: { text: string; from: number }) {
           rest.error = 'Not run: the script was cancelled.';
           rest.state = 'done';
         }
-        loqe.error.value = null;
+        sqlEngine.error.value = null;
         break;
       }
       // Underline the spot DuckDB pointed at, where it pointed at one.
@@ -1892,8 +2095,8 @@ async function executeQuery(source?: { text: string; from: number }) {
           message: engine.split('\n')[0],
         });
       }
-      // Reset loqe.error so it doesn't bleed into next statement
-      loqe.error.value = null;
+      // Reset sqlEngine.error so it doesn't bleed into next statement
+      sqlEngine.error.value = null;
     }
   }
 
@@ -1929,8 +2132,8 @@ function handleTreeItemSelected(item: {
 async function handleFreeMemory() {
   isFreeing.value = true;
   try {
-    // loqe.freeMemory() clears lastResult + closes idle connections + CHECKPOINT + shrink_memory
-    const result = await loqe.freeMemory();
+    // sqlEngine.freeMemory() clears lastResult + closes idle connections + CHECKPOINT + shrink_memory
+    const result = await sqlEngine.freeMemory();
     refreshMemory();
     return result;
   } finally {
@@ -1959,7 +2162,7 @@ async function handlePreviewTable(item: {
   showPreviewDialog.value = true;
 
   try {
-    const result = await loqe.query(sql`SELECT * FROM ${tablePath} LIMIT 50`);
+    const result = await sqlEngine.query(sql`SELECT * FROM ${tablePath} LIMIT 50`);
     if (token !== previewRequestToken) return; // stale response
     previewResult.value = result;
   } catch (err: any) {
@@ -2331,8 +2534,8 @@ async function handleAutoAttachWarehouse(wh: {
   catalogUrl: string;
 }) {
   // Skip if already attached (live engine) or already persisted (being restored)
-  if (loqe.attachedCatalogs.value.some((c) => c.catalogName === wh.warehouseName)) return;
-  if (loqe.store.attachedCatalogs[wh.warehouseName]) return;
+  if (sqlEngine.attachedCatalogs.value.some((c) => c.catalogName === wh.warehouseName)) return;
+  if (sqlEngine.store.attachedCatalogs[wh.warehouseName]) return;
 
   try {
     // The tree already skips these; this covers any other caller. With STS off the
@@ -2340,22 +2543,22 @@ async function handleAutoAttachWarehouse(wh: {
     // would be reported as a bucket CORS problem.
     const warehouse = await functions.getWarehouse(wh.warehouseId, false);
     if (stsDisabled(warehouse?.['storage-profile'] as Record<string, any>)) {
-      console.info('[LoQE] Not attaching', wh.warehouseName, '— vended credentials (STS) are off');
+      console.info('[SQL] Not attaching', wh.warehouseName, '— vended credentials (STS) are off');
       return;
     }
 
     const token = appConfig.enabledAuthentication ? userStore.user?.access_token || '' : '';
     const projectId = visualStore.projectSelected['project-id'] || undefined;
-    await loqe.attachCatalog({
+    await sqlEngine.attachCatalog({
       catalogName: wh.warehouseName,
       restUri: wh.catalogUrl,
       accessToken: token,
       projectId,
     });
     // Clear completion caches so autocomplete picks up new catalog
-    loqe.clearCompletionCache();
+    sqlEngine.clearCompletionCache();
   } catch (e) {
-    console.warn('[LoQE] Auto-attach failed for', wh.warehouseName, e);
+    console.warn('[SQL] Auto-attach failed for', wh.warehouseName, e);
     // Non-fatal — user can still manually attach via dialog
   }
 }
@@ -2382,23 +2585,23 @@ async function handleInstallExtension() {
   if (!extensionName.value.trim()) return;
   isInstallingExt.value = true;
   try {
-    await loqe.installExtension(extensionName.value.trim());
+    await sqlEngine.installExtension(extensionName.value.trim());
     extensionName.value = '';
     showExtensionDialog.value = false;
   } catch (e) {
-    loqe.error.value = e instanceof Error ? e.message : String(e);
+    sqlEngine.error.value = e instanceof Error ? e.message : String(e);
   } finally {
     isInstallingExt.value = false;
   }
 }
 
 function handleRemoveExtension(name: string) {
-  loqe.removeExtension(name);
+  sqlEngine.removeExtension(name);
 }
 
 async function handleReset() {
   showResetDialog.value = false;
-  await loqe.resetDatabase();
+  await sqlEngine.resetDatabase();
   sqlQuery.value = '';
 }
 
@@ -2433,8 +2636,8 @@ function dropResults() {
   activeResultTab.value = 0;
   columnDocs.value = {};
   showColumnDocs.value = false;
-  loqe.lastResult.value = null;
-  loqe.error.value = null;
+  sqlEngine.lastResult.value = null;
+  sqlEngine.error.value = null;
 }
 
 function formatSQL() {
@@ -2442,7 +2645,7 @@ function formatSQL() {
 }
 
 function downloadCSV() {
-  csvDownload.downloadCSV(activeResult.value, { baseFilename: 'loqe_results' });
+  csvDownload.downloadCSV(activeResult.value, { baseFilename: 'sql_results' });
 }
 
 function formatCell(value: any): string {
@@ -2560,7 +2763,7 @@ async function toggleColumnDocs() {
   } catch (error) {
     // Only the catalog lookups behind the docs failed — the result itself is
     // fine and stays on screen, so this is a notification, not an error state.
-    functions.handleError(error, 'LoQEExplorer.toggleColumnDocs', true);
+    functions.handleError(error, 'SqlExplorer.toggleColumnDocs', true);
   } finally {
     docsLoading.value = false;
   }
@@ -2649,14 +2852,14 @@ function startTableResize(e: MouseEvent) {
 // ── Lifecycle ─────────────────────────────────────────────────────────
 
 onMounted(async () => {
-  // Initialize SQL tabs for LoQE
-  visualStore.initializeSqlTabs(LOQE_TAB_KEY);
+  // Initialize the SQL page's tabs
+  visualStore.initializeSqlTabs(SQL_TAB_KEY);
 
   // Load the active tab content
-  const activeTab = visualStore.getActiveSqlTab(LOQE_TAB_KEY);
+  const activeTab = visualStore.getActiveSqlTab(SQL_TAB_KEY);
   if (activeTab) {
     sqlQuery.value = activeTab.content;
-    activeTabIndex.value = currentLoqeTabs.value.findIndex((t) => t.id === activeTab.id);
+    activeTabIndex.value = currentSqlTabs.value.findIndex((t) => t.id === activeTab.id);
   }
 
   // Poll memory usage every 5 seconds
@@ -2666,9 +2869,9 @@ onMounted(async () => {
   // Always initialise the engine on mount — this restores persisted
   // catalogs + extensions so the user doesn't have to re-attach manually.
   try {
-    await loqe.initialize();
+    await sqlEngine.initialize();
   } catch {
-    // Error captured in loqe.error
+    // Error captured in sqlEngine.error
   }
 });
 
@@ -2682,63 +2885,106 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+/* Remote is not available yet: looks disabled, keeps its hover for the tooltip. */
+.sql-run-on__soon {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.sql-run-on__soon :deep(.v-btn__overlay) {
+  display: none;
+}
 /* Editor chrome: one quiet row of tabs, one of actions, the editor, a status line. */
 /* Sidebar fold: width animates to zero over the fixed-width contents. */
-.loqe-fold {
+.sql-fold {
   display: flex;
   flex: 0 0 auto;
   height: 100%;
   overflow: hidden;
   transition: width 0.2s ease;
 }
-.loqe-fold--dragging {
+.sql-fold--dragging {
   transition: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .loqe-fold {
+  .sql-fold {
     transition: none;
   }
 }
-.loqe-tabs-row {
+.sql-tabs-row {
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
   margin-bottom: 6px;
 }
-.loqe-query-tabs :deep(.v-tab) {
+.sql-query-tabs :deep(.v-tab) {
   letter-spacing: normal;
   min-width: 0;
 }
-.loqe-tab-close,
-.loqe-tab-menu {
+/* Drag to reorder: the dragged tab fades, a bar marks where it would land. */
+.sql-tab--dragging {
+  opacity: 0.5;
+}
+.sql-tab--drop-before {
+  box-shadow: inset 2px 0 0 rgb(var(--v-theme-primary));
+}
+.sql-tab--drop-after {
+  box-shadow: inset -2px 0 0 rgb(var(--v-theme-primary));
+}
+.sql-tab-close,
+.sql-tab-pin,
+.sql-tab-menu {
   opacity: 0.7;
   border-radius: 4px;
   padding: 2px;
   box-sizing: content-box;
 }
-.loqe-tab-close:hover,
-.loqe-tab-menu:hover {
+.sql-tab-close:hover,
+.sql-tab-pin:hover,
+.sql-tab-menu:hover {
   opacity: 1;
   background: rgba(var(--v-theme-on-surface), 0.08);
 }
-.loqe-editor-toolbar {
+.sql-editor-toolbar {
   padding: 2px 0 6px;
+  /* Labels drop by the toolbar's own width (the tree beside it folds), icons stay. */
+  container-type: inline-size;
 }
-.loqe-view-toggle {
+.sql-run-on,
+.sql-editor-toolbar > .v-btn:last-child,
+.sql-editor-toolbar > :last-child {
+  flex-shrink: 0;
+}
+@container (max-width: 860px) {
+  .sql-tb-label:not(.sql-tb-label--run-on) {
+    display: none;
+  }
+  .sql-editor-toolbar :deep(.v-btn:has(.sql-tb-label:not(.sql-tb-label--run-on)) .v-btn__prepend) {
+    margin-inline: 0;
+  }
+}
+@container (max-width: 480px) {
+  .sql-tb-label--run-on {
+    display: none;
+  }
+  .sql-run-on :deep(.v-btn__prepend) {
+    margin-inline: 0;
+  }
+}
+.sql-run-on {
   height: 32px;
   border-color: rgba(var(--v-theme-on-surface), 0.16);
 }
-.loqe-status-bar {
+.sql-status-bar {
   padding: 4px 6px 0;
   color: rgba(var(--v-theme-on-surface), 0.6);
   font-variant-numeric: tabular-nums;
 }
-.loqe-file-message {
+.sql-file-message {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: rgb(var(--v-theme-warning));
 }
-.loqe-kbd {
+.sql-kbd {
   display: inline-block;
   padding: 0 5px;
   border-radius: 4px;
@@ -2777,7 +3023,7 @@ onBeforeUnmount(() => {
 }
 
 /* Skeleton editor effect while DuckDB initialises */
-.loqe-skeleton-editor {
+.sql-skeleton-editor {
   background: rgba(var(--v-theme-on-surface), 0.04);
   border-radius: 4px;
 }
