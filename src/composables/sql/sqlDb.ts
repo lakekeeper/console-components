@@ -122,6 +122,11 @@ function readLegacy(): Promise<LegacyRecords | 'none' | null> {
  * `meta`, which clearing history leaves alone: once it is set the copy never
  * runs again, so history cleared later cannot come back from an old database
  * whose delete has not gone through yet.
+ *
+ * The mark is read again inside the copy transaction, so a second tab that
+ * read the same old runs does not write them back after the first tab's copy
+ * (and a clear since). No old database sets no mark: a tab on the old build
+ * may still create one, and the next load copies it then.
  */
 async function moveLegacyDb(db: IDBDatabase): Promise<void> {
   const moved = await new Promise<boolean>((resolve) => {
@@ -135,15 +140,17 @@ async function moveLegacyDb(db: IDBDatabase): Promise<void> {
   });
   if (moved) return deleteLegacyDb();
   const read = await readLegacy();
-  if (!read) return;
+  if (!read || read === 'none') return;
   const written = await new Promise<boolean>((resolve) => {
     try {
       const tx = db.transaction([RUNS, PLANS, META], 'readwrite');
-      if (read !== 'none') {
+      const mark = tx.objectStore(META).get(LEGACY_MOVED);
+      mark.onsuccess = () => {
+        if (mark.result === true) return; // another tab copied first
         for (const run of read.runs) tx.objectStore(RUNS).put(run);
         for (const [key, plan] of read.plans) tx.objectStore(PLANS).put(plan, key);
-      }
-      tx.objectStore(META).put(true, LEGACY_MOVED);
+        tx.objectStore(META).put(true, LEGACY_MOVED);
+      };
       tx.oncomplete = () => resolve(true);
       tx.onerror = () => resolve(false);
       tx.onabort = () => resolve(false);
@@ -151,7 +158,8 @@ async function moveLegacyDb(db: IDBDatabase): Promise<void> {
       resolve(false);
     }
   });
-  if (written && read !== 'none') deleteLegacyDb();
+  // Either way the old records are in this database now: delete the old one.
+  if (written) deleteLegacyDb();
 }
 
 /**
