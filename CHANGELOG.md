@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.37.0](https://github.com/lakekeeper/console-components/compare/v0.36.0...v0.37.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* **ui:** rename LoQE to SQL; saved tabs, history and settings move to the new names
+
+### Features
+
+* **ui:** Browser/Remote run toggle in the SQL editor (Remote shown, not yet available) ([16f80de](https://github.com/lakekeeper/console-components/commit/16f80de2ab57ec405cad1480b87f5a64146c19ee))
+* **ui:** pin, move and drag SQL query tabs; Close other tabs can include pinned tabs ([16f80de](https://github.com/lakekeeper/console-components/commit/16f80de2ab57ec405cad1480b87f5a64146c19ee))
+* **ui:** remove the Chart view from SQL results ([16f80de](https://github.com/lakekeeper/console-components/commit/16f80de2ab57ec405cad1480b87f5a64146c19ee))
+* **ui:** rename LoQE to SQL; saved tabs, history and settings move to the new names ([16f80de](https://github.com/lakekeeper/console-components/commit/16f80de2ab57ec405cad1480b87f5a64146c19ee))
+
 ## [0.36.0](https://github.com/lakekeeper/console-components/compare/v0.35.0...v0.36.0) (2026-11-26)
 
 
