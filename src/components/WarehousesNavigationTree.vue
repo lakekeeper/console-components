@@ -343,6 +343,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, watch, computed, onBeforeUnmount, nextTick } from 'vue';
+import { compareByName, compareTreeItems } from '@/common/resourceOrdering';
 import { useRoute } from 'vue-router';
 import { useFunctions } from '@/plugins/functions';
 import { useVisualStore } from '@/stores/visual';
@@ -1100,7 +1101,7 @@ async function loadWarehouses() {
     const response = await functions.listWarehouses(false);
     if (!isCurrent()) return;
     if (response && response.warehouses) {
-      const nodes = response.warehouses.map(warehouseNode);
+      const nodes = response.warehouses.map(warehouseNode).sort(compareByName);
       pendingWarehouses.value = nodes.slice(TREE_PAGE_SIZE);
       treeItems.value = [
         ...nodes.slice(0, TREE_PAGE_SIZE),
@@ -1216,7 +1217,7 @@ async function loadNamespacesForWarehouse(item: TreeItem) {
         };
       });
 
-      item.children = namespaceItems;
+      item.children = namespaceItems.sort(compareByName);
       item.loaded = true;
 
       // Store pagination token and add load-more node if needed.
@@ -1370,7 +1371,7 @@ async function loadChildrenForNamespace(item: TreeItem) {
     }
   }
 
-  item.children = children;
+  item.children = children.sort(compareTreeItems);
   item.loaded = true;
 
   // Track pagination tokens for this namespace node.
@@ -1667,6 +1668,7 @@ async function handleLoadMore(loadMoreItem: TreeItem) {
         delete pageTokens.value[parentId];
       }
     }
+    parent.children.sort(compareTreeItems);
   } catch (error: any) {
     logError('[WhNavTree] handleLoadMore', error);
     // Restore the label

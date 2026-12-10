@@ -170,6 +170,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { compareByName } from '@/common/resourceOrdering';
 import { useFunctions } from '@/plugins/functions';
 import type { GetWarehouseResponse } from '@/gen/management/types.gen';
 import {
@@ -279,7 +280,7 @@ const browsePath = computed(() => selectedNode.value?.path ?? []);
 async function fetchChildren(path: string[]): Promise<DestNode[]> {
   const parent = path.length ? path.join(SEP) : undefined;
   const res = await functions.listNamespaces(props.warehouseId, parent, undefined, false);
-  return (res.namespaces ?? []).map((ns: string[]) => {
+  const nodes = (res.namespaces ?? []).map((ns: string[]) => {
     const key = ns.join(SEP);
     const isSelf = key === currentKey.value;
     return {
@@ -302,6 +303,7 @@ async function fetchChildren(path: string[]): Promise<DestNode[]> {
       ...(isSelf ? { props: { disabled: true } } : { children: [], loaded: false }),
     } as DestNode;
   });
+  return nodes.sort(compareByName);
 }
 
 function findNode(nodes: DestNode[], key: string): DestNode | null {

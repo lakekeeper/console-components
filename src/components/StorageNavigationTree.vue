@@ -148,6 +148,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, watch, computed, onBeforeUnmount } from 'vue';
+import { compareByName, compareTreeItems } from '@/common/resourceOrdering';
 import { useRoute } from 'vue-router';
 import { useFunctions } from '@/plugins/functions';
 import { useVisualStore } from '@/stores/visual';
@@ -368,7 +369,7 @@ async function loadWarehouses() {
 
     const response = await functions.listWarehouses(false);
     if (response && response.warehouses) {
-      const nodes = response.warehouses.map(warehouseNode);
+      const nodes = response.warehouses.map(warehouseNode).sort(compareByName);
       pendingWarehouses.value = nodes.slice(TREE_PAGE_SIZE);
       treeItems.value = [
         ...nodes.slice(0, TREE_PAGE_SIZE),
@@ -456,7 +457,7 @@ async function loadNamespacesForWarehouse(item: TreeItem) {
         };
       });
 
-      item.children = namespaceItems;
+      item.children = namespaceItems.sort(compareByName);
       item.loaded = true;
 
       const nsToken = response['next-page-token'];
@@ -590,7 +591,7 @@ async function loadChildrenForNamespace(item: TreeItem) {
     }
   }
 
-  item.children = children;
+  item.children = children.sort(compareTreeItems);
   item.loaded = true;
 
   const tokens: { namespaces?: string; datasets?: string } = {};
@@ -784,6 +785,7 @@ async function handleLoadMore(loadMoreItem: TreeItem) {
         delete pageTokens.value[parentId];
       }
     }
+    parent.children.sort(compareTreeItems);
   } catch (error: any) {
     logError('[StorageNavTree] handleLoadMore', error);
     loadMoreItem.name = 'Load more…';
