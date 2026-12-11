@@ -171,8 +171,10 @@ paths:
     get:
       tags:
         - grant
-      summary: List Grants
+      summary: List Grants [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Lists everything one principal holds across the project — "what does this
         principal have here". Exactly one of `principalUser` or `principalRole` is
         **required**; a request naming neither is refused with `MissingGrantPrincipal`
@@ -264,8 +266,10 @@ paths:
     get:
       tags:
         - grant
-      summary: Get Available Privileges
+      summary: Get Available Privileges [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Lists the privileges that may be granted, per resource type. The vocabulary
         belongs to the configured authorizer, so it differs between deployments and a
         name this server does not know is rejected — fetch it rather than hard-coding it.
@@ -1784,8 +1788,10 @@ paths:
     get:
       tags:
         - grant
-      summary: List Project Grants
+      summary: List Project Grants [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Lists the grants held on the project named by `x-project-id`, or the default
         project. Grants on resources inside the project are not included — use those
         resources' own endpoints, or `GET /grants` for one principal's across the whole
@@ -1857,8 +1863,10 @@ paths:
     post:
       tags:
         - grant
-      summary: Apply Project Grants
+      summary: Apply Project Grants [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Creates the grants in `writes` and removes those in `deletes`, atomically.
         Idempotent. Success is `204` with no body: whether an entry was already in
         the requested state is not reported.
@@ -1897,8 +1905,10 @@ paths:
     get:
       tags:
         - grant
-      summary: Get Grantable Privileges on a project
+      summary: Get Grantable Privileges on a project [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Every privilege this project publishes, each marked with whether the caller may
         administer it here. Not filtered: a picker needs to show the ones it
         cannot offer, not omit them. Pass `principalUser` or `principalRole` to ask on
@@ -3056,8 +3066,10 @@ paths:
     get:
       tags:
         - grant
-      summary: List Server Grants
+      summary: List Server Grants [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Lists the grants held on the server itself. Server grants belong to no project,
         so they are the one level the project-scoped listing does not report.
 
@@ -3119,8 +3131,10 @@ paths:
     post:
       tags:
         - grant
-      summary: Apply Server Grants
+      summary: Apply Server Grants [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Creates the grants in `writes` and removes those in `deletes`, atomically.
         Idempotent. Success is `204` with no body: whether an entry was already in
         the requested state is not reported.
@@ -3154,8 +3168,10 @@ paths:
     get:
       tags:
         - grant
-      summary: Get Grantable Privileges on a server
+      summary: Get Grantable Privileges on a server [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Every privilege this server publishes, each marked with whether the caller may
         administer it here. Not filtered: a picker needs to show the ones it
         cannot offer, not omit them. Pass `principalUser` or `principalRole` to ask on
@@ -3593,8 +3609,10 @@ paths:
     get:
       tags:
         - grant
-      summary: List Tag Grants
+      summary: List Tag Grants [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Lists the grants held on this tag definition — who may apply it, and who may
         manage it. Distinct from the grants on the objects the tag is attached to.
 
@@ -3671,8 +3689,10 @@ paths:
     post:
       tags:
         - grant
-      summary: Apply Tag Grants
+      summary: Apply Tag Grants [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Creates the grants in `writes` and removes those in `deletes`, atomically.
         Idempotent. Success is `204` with no body: whether an entry was already in
         the requested state is not reported.
@@ -3718,8 +3738,10 @@ paths:
     get:
       tags:
         - grant
-      summary: Get Grantable Privileges on a tag definition
+      summary: Get Grantable Privileges on a tag definition [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Every privilege this tag definition publishes, each marked with whether the caller may
         administer it here. Not filtered: a picker needs to show the ones it
         cannot offer, not omit them. Pass `principalUser` or `principalRole` to ask on
@@ -4579,8 +4601,10 @@ paths:
     get:
       tags:
         - grant
-      summary: List Generic Table Grants
+      summary: List Generic Table Grants [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Lists the grants held directly on this generic table. Grants do not inherit.
 
         Supply `principalUser` or `principalRole` to narrow to one principal. Narrowing to
@@ -4663,8 +4687,10 @@ paths:
     post:
       tags:
         - grant
-      summary: Apply Generic Table Grants
+      summary: Apply Generic Table Grants [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Creates the grants in `writes` and removes those in `deletes`, atomically.
         Idempotent. Success is `204` with no body: whether an entry was already in
         the requested state is not reported.
@@ -4717,8 +4743,10 @@ paths:
     get:
       tags:
         - grant
-      summary: Get Grantable Privileges on a generic table
+      summary: Get Grantable Privileges on a generic table [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Every privilege this generic table publishes, each marked with whether the caller may
         administer it here. Not filtered: a picker needs to show the ones it
         cannot offer, not omit them. Pass `principalUser` or `principalRole` to ask on
@@ -5014,8 +5042,10 @@ paths:
     get:
       tags:
         - grant
-      summary: List Warehouse Grants
+      summary: List Warehouse Grants [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Lists the grants held directly on this warehouse. Grants do not inherit: a
         grant held by a role belongs to that role, and a grant on an ancestor belongs
         to the ancestor. Use the action-check endpoints to ask what a principal may
@@ -5094,8 +5124,10 @@ paths:
     post:
       tags:
         - grant
-      summary: Apply Warehouse Grants
+      summary: Apply Warehouse Grants [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Creates the grants in `writes` and removes those in `deletes`, atomically.
         Idempotent: granting twice creates one grant, revoking a grant that is not
         held is not an error. Which privileges are legal differs between authorizers.
@@ -5145,8 +5177,10 @@ paths:
     get:
       tags:
         - grant
-      summary: Get Grantable Privileges on a warehouse
+      summary: Get Grantable Privileges on a warehouse [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Every privilege this warehouse publishes, each marked with whether the caller may
         administer it here. Not filtered: a picker needs to show the ones it
         cannot offer, not omit them. Pass `principalUser` or `principalRole` to ask on
@@ -5207,8 +5241,10 @@ paths:
     get:
       tags:
         - grant
-      summary: List Warehouse Subtree Grants
+      summary: List Warehouse Subtree Grants [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Lists the grants held on this warehouse, on every namespace in it, and on every
         table, view and generic table in those. A subtree contains its root, so the
         warehouse's own grants are part of the answer; pass `includeRootLevel=false` to
@@ -5344,8 +5380,10 @@ paths:
     post:
       tags:
         - grant
-      summary: Revoke Warehouse Subtree Grants
+      summary: Revoke Warehouse Subtree Grants [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Removes the matching grants held anywhere under this warehouse, up to `limit` per
         call, with the same loop and the same guarantees as the namespace-rooted revoke.
 
@@ -5497,8 +5535,10 @@ paths:
     get:
       tags:
         - grant
-      summary: List Namespace Grants
+      summary: List Namespace Grants [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Lists the grants held directly on this namespace. Grants do not inherit, in
         either direction: a child namespace's grants are its own.
 
@@ -5582,8 +5622,10 @@ paths:
     post:
       tags:
         - grant
-      summary: Apply Namespace Grants
+      summary: Apply Namespace Grants [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Creates the grants in `writes` and removes those in `deletes`, atomically.
         Idempotent. Success is `204` with no body: whether an entry was already in
         the requested state is not reported.
@@ -5636,8 +5678,10 @@ paths:
     get:
       tags:
         - grant
-      summary: Get Grantable Privileges on a namespace
+      summary: Get Grantable Privileges on a namespace [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Every privilege this namespace publishes, each marked with whether the caller may
         administer it here. Not filtered: a picker needs to show the ones it
         cannot offer, not omit them. Pass `principalUser` or `principalRole` to ask on
@@ -5704,8 +5748,10 @@ paths:
     get:
       tags:
         - grant
-      summary: List Namespace Subtree Grants
+      summary: List Namespace Subtree Grants [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Lists the grants held on this namespace, on every namespace beneath it, and on
         every table, view and generic table inside those — the whole subtree in one
         paginated answer, instead of one request per resource. A subtree contains its
@@ -5871,8 +5917,10 @@ paths:
     post:
       tags:
         - grant
-      summary: Revoke Namespace Subtree Grants
+      summary: Revoke Namespace Subtree Grants [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Removes the matching grants held anywhere under this namespace, up to `limit` per
         call. A subtree contains its root, so this namespace's own grants go too; pass
         `include-root-level: false` to keep them and clear only what lies beneath. Send
@@ -6860,8 +6908,10 @@ paths:
     get:
       tags:
         - grant
-      summary: List Table Grants
+      summary: List Table Grants [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Lists the grants held directly on this table. Grants do not inherit — a grant on
         the containing namespace or warehouse belongs to that resource, not to the table.
         A table in the recycle bin still reports its grants, because an undrop restores
@@ -6947,8 +6997,10 @@ paths:
     post:
       tags:
         - grant
-      summary: Apply Table Grants
+      summary: Apply Table Grants [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Creates the grants in `writes` and removes those in `deletes`, atomically.
         Idempotent. Success is `204` with no body: whether an entry was already in
         the requested state is not reported.
@@ -7001,8 +7053,10 @@ paths:
     get:
       tags:
         - grant
-      summary: Get Grantable Privileges on a table
+      summary: Get Grantable Privileges on a table [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Every privilege this table publishes, each marked with whether the caller may
         administer it here. Not filtered: a picker needs to show the ones it
         cannot offer, not omit them. Pass `principalUser` or `principalRole` to ask on
@@ -7716,8 +7770,10 @@ paths:
     get:
       tags:
         - grant
-      summary: List View Grants
+      summary: List View Grants [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Lists the grants held directly on this view. Grants do not inherit.
 
         Supply `principalUser` or `principalRole` to narrow to one principal. Narrowing to
@@ -7800,8 +7856,10 @@ paths:
     post:
       tags:
         - grant
-      summary: Apply View Grants
+      summary: Apply View Grants [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Creates the grants in `writes` and removes those in `deletes`, atomically.
         Idempotent. Success is `204` with no body: whether an entry was already in
         the requested state is not reported.
@@ -7854,8 +7912,10 @@ paths:
     get:
       tags:
         - grant
-      summary: Get Grantable Privileges on a view
+      summary: Get Grantable Privileges on a view [Preview]
       description: |-
+        This API may change in a backward-incompatible way in a future release.
+
         Every privilege this view publishes, each marked with whether the caller may
         administer it here. Not filtered: a picker needs to show the ones it
         cannot offer, not omit them. Pass `principalUser` or `principalRole` to ask on
@@ -10867,12 +10927,6 @@ components:
             type: string
           propertyNames:
             type: string
-        view_id:
-          type:
-            - string
-            - 'null'
-          format: uuid
-          description: View ID from the metadata file of a register. Absent on a create or a rename.
     LakekeeperNamespaceActionDelete:
       type: object
       required:
@@ -12886,7 +12940,6 @@ components:
         - $ref: '#/components/schemas/LakekeeperWarehouseActionSetFormatVersionPolicy'
         - $ref: '#/components/schemas/LakekeeperWarehouseActionGetEndpointStatistics'
         - $ref: '#/components/schemas/LakekeeperWarehouseActionRegisterTable'
-        - $ref: '#/components/schemas/LakekeeperWarehouseActionRegisterView'
         - $ref: '#/components/schemas/LakekeeperWarehouseActionManageTags'
         - $ref: '#/components/schemas/LakekeeperWarehouseActionAcceptMovedNamespace'
         - $ref: '#/components/schemas/LakekeeperWarehouseActionReadGrants'
@@ -12916,7 +12969,6 @@ components:
           read_grants: '#/components/schemas/LakekeeperWarehouseActionReadGrants'
           read_subtree_grants: '#/components/schemas/LakekeeperWarehouseActionReadSubtreeGrants'
           register_table: '#/components/schemas/LakekeeperWarehouseActionRegisterTable'
-          register_view: '#/components/schemas/LakekeeperWarehouseActionRegisterView'
           rename: '#/components/schemas/LakekeeperWarehouseActionRename'
           revoke_subtree_grants: '#/components/schemas/LakekeeperWarehouseActionRevokeSubtreeGrants'
           set_format_version_policy: '#/components/schemas/LakekeeperWarehouseActionSetFormatVersionPolicy'
@@ -13086,7 +13138,6 @@ components:
         - $ref: '#/components/schemas/LakekeeperWarehouseActionKindSetFormatVersionPolicy'
         - $ref: '#/components/schemas/LakekeeperWarehouseActionKindGetEndpointStatistics'
         - $ref: '#/components/schemas/LakekeeperWarehouseActionKindRegisterTable'
-        - $ref: '#/components/schemas/LakekeeperWarehouseActionKindRegisterView'
         - $ref: '#/components/schemas/LakekeeperWarehouseActionKindManageTags'
         - $ref: '#/components/schemas/LakekeeperWarehouseActionKindAcceptMovedNamespace'
         - $ref: '#/components/schemas/LakekeeperWarehouseActionKindReadGrants'
@@ -13116,7 +13167,6 @@ components:
           read_grants: '#/components/schemas/LakekeeperWarehouseActionKindReadGrants'
           read_subtree_grants: '#/components/schemas/LakekeeperWarehouseActionKindReadSubtreeGrants'
           register_table: '#/components/schemas/LakekeeperWarehouseActionKindRegisterTable'
-          register_view: '#/components/schemas/LakekeeperWarehouseActionKindRegisterView'
           rename: '#/components/schemas/LakekeeperWarehouseActionKindRename'
           revoke_subtree_grants: '#/components/schemas/LakekeeperWarehouseActionKindRevokeSubtreeGrants'
           set_format_version_policy: '#/components/schemas/LakekeeperWarehouseActionKindSetFormatVersionPolicy'
@@ -13313,15 +13363,6 @@ components:
           type: string
           enum:
             - register_table
-    LakekeeperWarehouseActionKindRegisterView:
-      type: object
-      required:
-        - action
-      properties:
-        action:
-          type: string
-          enum:
-            - register_view
     LakekeeperWarehouseActionKindRename:
       type: object
       required:
@@ -13492,20 +13533,6 @@ components:
           type: string
           enum:
             - register_table
-    LakekeeperWarehouseActionRegisterView:
-      type: object
-      description: |-
-        Register a view from a view metadata file that is already in the warehouse's storage.
-        Asked together with `CreateView` on the namespace. The file may be anywhere in the
-        warehouse's storage, so it is a right on the warehouse. Separate from `RegisterTable`, so
-        that an authorizer can allow one without the other.
-      required:
-        - action
-      properties:
-        action:
-          type: string
-          enum:
-            - register_view
     LakekeeperWarehouseActionRename:
       type: object
       required:
@@ -15513,8 +15540,10 @@ components:
       properties:
         search:
           type: string
-          description: Name, UUID, or storage path of a table or view. A name is cut to 64 characters.
-          maxLength: 4096
+          description: |-
+            Search string for fuzzy search.
+            Length is truncated to 64 characters.
+          maxLength: 64
     SearchTabularResponse:
       type: object
       description: Search result for tabulars
@@ -15618,7 +15647,6 @@ components:
         - lakekeeper-version
         - bootstrapped
         - server-id
-        - single-project
         - authz-backend
         - aws-system-identities-enabled
         - azure-system-identities-enabled
@@ -15723,13 +15751,6 @@ components:
           description: |-
             ID of the server.
             Returns null if the catalog has not been bootstrapped.
-        single-project:
-          type: boolean
-          description: |-
-            If true, the server creates no project other than the default project
-            and refuses to delete the default project. Clients should hide project
-            selection. Other projects that exist keep working and can be reached by
-            their ID.
         version:
           type: string
           description: |-
@@ -16827,7 +16848,6 @@ components:
         - $ref: '#/components/schemas/TabularIdentUuidTable'
         - $ref: '#/components/schemas/TabularIdentUuidView'
         - $ref: '#/components/schemas/TabularIdentUuidGenericTable'
-      description: A table, view or generic table, by id. Keys other than `type` and `id` are refused.
       discriminator:
         propertyName: type
         mapping:
@@ -18479,8 +18499,8 @@ tags:
   - name: role
     description: Manage Roles
   - name: tag
-    description: Manage governance tags.
+    description: '**[Preview]** Manage governance tags. This API is in preview and may change in a backward-incompatible way in a future release.'
   - name: grant
-    description: 'Manage grants: which principal holds which privilege on which resource.'
+    description: '**[Preview]** Manage grants: which principal holds which privilege on which resource. This API is in preview and may change in a backward-incompatible way in a future release.'
   - name: permissions-openfga
     description: Authorization and permissions management using OpenFGA
