@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.38.0](https://github.com/lakekeeper/console-components/compare/v0.37.0...v0.38.0) (2026-12-11)
+
+
+### Features
+
+* set and show allow-object-tagging on S3 warehouses ([#384](https://github.com/lakekeeper/console-components/issues/384)) ([46d83af](https://github.com/lakekeeper/console-components/commit/46d83af093403817be8e1e4207143cc0c7060d1d))
+
 ## [0.37.0](https://github.com/lakekeeper/console-components/compare/v0.36.0...v0.37.0) (2026-12-05)
 
 
