@@ -7,7 +7,7 @@ import { CatalogManager } from './CatalogManager';
 import { useDuckDBSettingsStore, DUCKDB_DEFAULTS } from '@/stores/duckdbSettings';
 import { explainQueryFailure } from './queryError';
 import { createWorkerBootstrap } from './workerBootstrap';
-import { cellReader } from './arrowValue';
+import { resultRows } from './arrowValue';
 import { ident, join, literal, splitStatements, sql, sqlText, type Sql } from './sql';
 import type { SqlConnection } from './SqlConnection';
 import { parseRunProfile, type SqlRunProfile } from './runProfile';
@@ -23,7 +23,7 @@ const CANCEL_SETTLE_MS = 5000;
  * own apache-arrow, and a Table of ours would not take its batches.
  */
 type SentResult = {
-  schema: { fields: Array<{ name: string; type?: unknown }> };
+  schema: { fields: Array<{ name: string; type: unknown }> };
   numRows: number;
   batches: any[];
 };
@@ -459,24 +459,12 @@ export class SqlEngine {
       // main thread stays responsive during large result sets.
       const BATCH_SIZE = 2000;
 
-      // Per column, from its type: dates and times as text, structs as JSON.
-      const readCell = result.schema.fields.map((f: any) => cellReader(f.type));
-      let read = 0;
-      for (const batch of result.batches) {
-        if (read >= rowsToRead) break;
-        for (let r = 0; r < batch.numRows && read < rowsToRead; r++, read++) {
-          const row: any[] = [];
-          for (let j = 0; j < columns.length; j++) {
-            // Flattened here, at the boundary: an Arrow struct/map row is a proxy
-            // that Vue's reactive() cannot wrap (see toPlainCellValue).
-            row.push(readCell[j](batch.getChildAt(j), r));
-          }
-          rows.push(row);
-
-          if (read > 0 && read % BATCH_SIZE === 0) {
-            await new Promise<void>((res) => setTimeout(res, 0));
-            if (this._cancelRequested) throw new Error(QUERY_CANCELLED);
-          }
+      const rowReader = resultRows(result);
+      while (rows.length < rowsToRead) {
+        rows.push(rowReader.next().value);
+        if (rows.length % BATCH_SIZE === 0) {
+          await new Promise<void>((res) => setTimeout(res, 0));
+          if (this._cancelRequested) throw new Error(QUERY_CANCELLED);
         }
       }
 

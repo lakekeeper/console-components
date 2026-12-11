@@ -1698,8 +1698,7 @@ async function loadPartitionData() {
 
     const parseBigInt = (v: any): number => {
       if (v === null || v === undefined) return 0;
-      const s = String(v).replace(/"/g, '');
-      const n = Number(s);
+      const n = Number(v);
       return isNaN(n) ? 0 : n;
     };
 

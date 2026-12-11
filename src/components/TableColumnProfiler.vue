@@ -902,7 +902,8 @@ const isNumeric = (type: string) => /^(int|long|float|double|decimal)/i.test(typ
 
 function fmtNum(v: any): string {
   if (v === null || v === undefined) return '—';
-  const n = Number(String(v).replace(/"/g, ''));
+  // Number(true) is 1; through String(), a BOOLEAN min or max shows as true or false.
+  const n = Number(String(v));
   if (Number.isNaN(n)) return String(v);
   return Number.isInteger(n) ? n.toLocaleString() : n.toFixed(2);
 }
@@ -959,8 +960,8 @@ async function profile(col: { name: string; type: string }, tablePath: Sql) {
     const row = (res.rows[0] ?? []) as any[];
     const get = (n: string) => row[idx(n)];
 
-    const total = Number(String(get('total') ?? 0).replace(/"/g, ''));
-    const nonNull = Number(String(get('non_null') ?? 0).replace(/"/g, ''));
+    const total = Number(get('total') ?? 0);
+    const nonNull = Number(get('non_null') ?? 0);
     const nullPct = total > 0 ? (((total - nonNull) / total) * 100).toFixed(1) : '0.0';
 
     let topValues: { value: string; count: number }[] = [];
@@ -972,7 +973,7 @@ async function profile(col: { name: string; type: string }, tablePath: Sql) {
       const cIdx = topRes.columns.indexOf('cnt');
       topValues = (topRes.rows as any[][]).map((r) => ({
         value: String(r[vIdx]),
-        count: Number(String(r[cIdx] ?? 0).replace(/"/g, '')),
+        count: Number(r[cIdx] ?? 0),
       }));
     }
 
@@ -982,8 +983,8 @@ async function profile(col: { name: string; type: string }, tablePath: Sql) {
     let mean: number | null = null;
     let std: number | null = null;
     if (numeric) {
-      const minN = Number(String(get('min_v') ?? '').replace(/"/g, ''));
-      const maxN = Number(String(get('max_v') ?? '').replace(/"/g, ''));
+      const minN = Number(get('min_v') ?? NaN);
+      const maxN = Number(get('max_v') ?? NaN);
       if (Number.isFinite(minN) && Number.isFinite(maxN) && maxN > minN) {
         const hRes = await sqlEngine.query(histogramQuery(source, minN, maxN));
         const h = readHistogram(hRes.columns, hRes.rows as unknown[][], minN, maxN);

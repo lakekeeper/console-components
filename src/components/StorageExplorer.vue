@@ -990,8 +990,6 @@ async function openPreview(node: TreeNode) {
         bytes,
         sql`SELECT * FROM ${reader} LIMIT 200`,
       );
-      // Stringify cells up front: DuckDB rows can contain nested structs / Arrow
-      // objects that Vue cannot proxy (it throws on non-extensible objects).
       previewColumns.value = result.columns || [];
       previewRows.value = (result.rows || []).map((r: any[]) => r.map(cellText));
       previewKind.value = 'table';
@@ -1043,16 +1041,7 @@ async function download(node: TreeNode) {
 }
 
 function cellText(v: unknown): string {
-  if (v === null || v === undefined) return '';
-  if (typeof v === 'bigint') return v.toString();
-  if (typeof v === 'object') {
-    try {
-      return JSON.stringify(v, (_k, val) => (typeof val === 'bigint' ? val.toString() : val));
-    } catch {
-      return String(v);
-    }
-  }
-  return String(v);
+  return v === null || v === undefined ? '' : String(v);
 }
 
 function formatDate(iso?: string): string {
