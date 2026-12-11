@@ -348,6 +348,23 @@
                 Send legacy MD5 checksums, for older S3-compatible systems that require them.
               </div>
             </v-col>
+            <v-col v-if="objectTaggingApplies" cols="12" md="6">
+              <v-switch
+                v-model="profile['allow-object-tagging']"
+                color="primary"
+                density="compact"
+                hide-details
+                label="Allow object tagging"></v-switch>
+              <div class="text-caption text-medium-emphasis mt-1">
+                Let clients that can write to a table also read and set the tags of its objects.
+                Iceberg's
+                <code>s3.write.tags.*</code>
+                and
+                <code>s3.delete.tags.*</code>
+                properties need this. The access key and roles that Lakekeeper uses for this bucket
+                must also allow reading and setting object tags.
+              </div>
+            </v-col>
             <v-col v-if="profile['sts-enabled']" cols="12" md="6">
               <v-switch
                 v-model="profile['sts-session-policy-principal']"
@@ -487,13 +504,31 @@ onMounted(() => {
       ...Object.entries(tags).map(([key, value]) => ({ key, value: String(value) })),
     );
 
-  baseline = JSON.stringify(getData());
+  baseline = dirtySnapshot();
 });
 
 // Dirty is measured against what was seeded, not against "has been typed in", so
 // editing a field and undoing it reports clean again. The watcher itself is
 // registered at the bottom of this file, once everything it reads exists.
 let baseline = '';
+
+// The server reads these flags as false when they are unset. An existing warehouse
+// returns them as `null`, a new profile leaves them out, and a switch turned off
+// writes `false`, so the dirty check treats all three as the same value.
+const FALSE_WHEN_UNSET = [
+  'path-style-access',
+  'allow-alternative-protocols',
+  'legacy-md5-behavior',
+  'allow-object-tagging',
+  'sts-session-policy-principal',
+];
+
+function dirtySnapshot() {
+  const data = getData();
+  for (const key of FALSE_WHEN_UNSET)
+    if (!data['storage-profile'][key]) delete data['storage-profile'][key];
+  return JSON.stringify(data);
+}
 
 const sessionTags = reactive<{ key: string; value: string }[]>([]);
 
@@ -670,6 +705,9 @@ const authMode = computed({
 // s3-compat storage (MinIO etc.) can vend without a role; everything else needs one.
 const stsArnRequired = computed(() => props.flavor !== 's3-compat' && !profile['assume-role-arn']);
 
+// Cloudflare R2 has no object tags.
+const objectTaggingApplies = computed(() => props.flavor !== 'cloudflare-r2');
+
 // Disabling a path deliberately leaves its fields alone: `getData` drops them
 // from the payload anyway, and clearing them here loses a typed role ARN the
 // moment someone toggles STS off and on again while comparing the two paths.
@@ -683,7 +721,7 @@ const urlStyles = [
 watch(
   [profile, credential, sessionTags, layoutType, layoutTabular, layoutNamespace],
   () => {
-    if (baseline) emit('dirty', JSON.stringify(getData()) !== baseline);
+    if (baseline) emit('dirty', dirtySnapshot() !== baseline);
   },
   { deep: true },
 );
