@@ -1694,6 +1694,10 @@ export type LakekeeperNamespaceActionCreateView = {
     properties?: {
         [key: string]: string;
     };
+    /**
+     * View ID from the metadata file of a register. Absent on a create or a rename.
+     */
+    view_id?: string | null;
 };
 
 export type LakekeeperNamespaceActionDelete = {
@@ -2897,6 +2901,8 @@ export type LakekeeperWarehouseAction = ({
 } & LakekeeperWarehouseActionGetEndpointStatistics) | ({
     action: 'register_table';
 } & LakekeeperWarehouseActionRegisterTable) | ({
+    action: 'register_view';
+} & LakekeeperWarehouseActionRegisterView) | ({
     action: 'manage_tags';
 } & LakekeeperWarehouseActionManageTags) | ({
     action: 'accept_moved_namespace';
@@ -3028,6 +3034,8 @@ export type LakekeeperWarehouseActionKind = ({
 } & LakekeeperWarehouseActionKindGetEndpointStatistics) | ({
     action: 'register_table';
 } & LakekeeperWarehouseActionKindRegisterTable) | ({
+    action: 'register_view';
+} & LakekeeperWarehouseActionKindRegisterView) | ({
     action: 'manage_tags';
 } & LakekeeperWarehouseActionKindManageTags) | ({
     action: 'accept_moved_namespace';
@@ -3123,6 +3131,10 @@ export type LakekeeperWarehouseActionKindRegisterTable = {
     action: 'register_table';
 };
 
+export type LakekeeperWarehouseActionKindRegisterView = {
+    action: 'register_view';
+};
+
 export type LakekeeperWarehouseActionKindRename = {
     action: 'rename';
 };
@@ -3214,6 +3226,16 @@ export type LakekeeperWarehouseActionReadSubtreeGrants = {
  */
 export type LakekeeperWarehouseActionRegisterTable = {
     action: 'register_table';
+};
+
+/**
+ * Register a view from a view metadata file that is already in the warehouse's storage.
+ * Asked together with `CreateView` on the namespace. The file may be anywhere in the
+ * warehouse's storage, so it is a right on the warehouse. Separate from `RegisterTable`, so
+ * that an authorizer can allow one without the other.
+ */
+export type LakekeeperWarehouseActionRegisterView = {
+    action: 'register_view';
 };
 
 export type LakekeeperWarehouseActionRename = {
@@ -4332,6 +4354,13 @@ export type S3Profile = {
      */
     'allow-alternative-protocols'?: boolean | null;
     /**
+     * Let clients that can write to a table also read and set the tags of its objects, with
+     * vended credentials and with remote signing. Iceberg needs this for `s3.write.tags.*`
+     * and `s3.delete.tags.*`. The identities that Lakekeeper uses for the bucket must allow
+     * tagging too. Cloudflare R2 does not support object tags. Defaults to false.
+     */
+    'allow-object-tagging'?: boolean | null;
+    /**
      * Optional ARN to assume when accessing the bucket from Lakekeeper.
      */
     'assume-role-arn'?: string | null;
@@ -4503,8 +4532,7 @@ export type SearchTabular = {
 
 export type SearchTabularRequest = {
     /**
-     * Search string for fuzzy search.
-     * Length is truncated to 64 characters.
+     * Name, UUID, or storage path of a table or view. A name is cut to 64 characters.
      */
     search: string;
 };
@@ -4662,6 +4690,13 @@ export type ServerInfo = {
      * Returns null if the catalog has not been bootstrapped.
      */
     'server-id': string;
+    /**
+     * If true, the server creates no project other than the default project
+     * and refuses to delete the default project. Clients should hide project
+     * selection. Other projects that exist keep working and can be reached by
+     * their ID.
+     */
+    'single-project': boolean;
     /**
      * Deprecated alias of `lakekeeper-version`. Always equal to it; kept
      * for clients that read the plain `version` field. New clients should
@@ -5289,6 +5324,9 @@ export type TabularIdentOrUuid = {
     'warehouse-id': string;
 };
 
+/**
+ * A table, view or generic table, by id. Keys other than `type` and `id` are refused.
+ */
 export type TabularIdentUuid = ({
     type: 'table';
 } & TabularIdentUuidTable) | ({

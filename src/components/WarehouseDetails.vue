@@ -290,6 +290,21 @@
                       size="small"></v-icon>
                   </div>
                 </v-col>
+                <v-col cols="12" sm="6" md="4">
+                  <div class="text-overline text-medium-emphasis">Object Tagging</div>
+                  <div class="mt-2">
+                    <v-icon
+                      :icon="
+                        warehouse['storage-profile']['allow-object-tagging']
+                          ? 'mdi-check-circle'
+                          : 'mdi-close-circle'
+                      "
+                      :color="
+                        warehouse['storage-profile']['allow-object-tagging'] ? 'success' : 'default'
+                      "
+                      size="small"></v-icon>
+                  </div>
+                </v-col>
               </template>
               <template v-else-if="storageType === 'adls'">
                 <v-col cols="12" sm="6" md="4">
