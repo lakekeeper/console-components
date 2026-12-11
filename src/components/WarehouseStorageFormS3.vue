@@ -504,13 +504,31 @@ onMounted(() => {
       ...Object.entries(tags).map(([key, value]) => ({ key, value: String(value) })),
     );
 
-  baseline = JSON.stringify(getData());
+  baseline = dirtySnapshot();
 });
 
 // Dirty is measured against what was seeded, not against "has been typed in", so
 // editing a field and undoing it reports clean again. The watcher itself is
 // registered at the bottom of this file, once everything it reads exists.
 let baseline = '';
+
+// The server reads these flags as false when they are unset. An existing warehouse
+// returns them as `null`, a new profile leaves them out, and a switch turned off
+// writes `false`, so the dirty check treats all three as the same value.
+const FALSE_WHEN_UNSET = [
+  'path-style-access',
+  'allow-alternative-protocols',
+  'legacy-md5-behavior',
+  'allow-object-tagging',
+  'sts-session-policy-principal',
+];
+
+function dirtySnapshot() {
+  const data = getData();
+  for (const key of FALSE_WHEN_UNSET)
+    if (!data['storage-profile'][key]) delete data['storage-profile'][key];
+  return JSON.stringify(data);
+}
 
 const sessionTags = reactive<{ key: string; value: string }[]>([]);
 
@@ -703,7 +721,7 @@ const urlStyles = [
 watch(
   [profile, credential, sessionTags, layoutType, layoutTabular, layoutNamespace],
   () => {
-    if (baseline) emit('dirty', JSON.stringify(getData()) !== baseline);
+    if (baseline) emit('dirty', dirtySnapshot() !== baseline);
   },
   { deep: true },
 );
