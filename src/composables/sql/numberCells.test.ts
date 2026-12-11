@@ -1,8 +1,8 @@
 // @vitest-environment node
 /**
- * DECIMAL cells end to end: real DuckDB-WASM results, read with the engine's
- * row reader. Arrow hands a DECIMAL over as its unscaled integer; the cell
- * shows the value as DuckDB writes it.
+ * DECIMAL, FLOAT and DOUBLE cells end to end: real DuckDB-WASM results, read
+ * with the engine's row reader. The cell shows the value as DuckDB writes it,
+ * but a FLOAT can have fewer digits.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { expectDuckDbText, openTestDuckDB, type TestDuckDB } from './duckdbForTests';
@@ -61,6 +61,51 @@ describe('decimal cells from DuckDB', () => {
     expectDuckDbText(
       db,
       `VALUES (CAST(-1234.5 AS DECIMAL(12,3))), (CAST(0.007 AS DECIMAL(12,3))), (CAST(42 AS DECIMAL(12,3)))`,
+    );
+  });
+});
+
+describe('float cells from DuckDB', () => {
+  it('writes a FLOAT as the shortest number that reads back as the same FLOAT', () => {
+    expect(db.readRows(`SELECT 0.1::FLOAT, -2.5::FLOAT, 3.4e38::FLOAT, 1e-45::FLOAT`)).toEqual([
+      [0.1, -2.5, 3.4e38, 1e-45],
+    ]);
+  });
+
+  it('writes the shortest number where DuckDB writes every digit', () => {
+    // DuckDB writes 268435616.0, the same FLOAT.
+    expect(db.readRows(`SELECT 268435616::FLOAT`)).toEqual([[268435620]]);
+  });
+
+  it('writes the same FLOAT as DuckDB, with no more digits, for FLOATs of every size', () => {
+    const digits = (text: string) =>
+      text
+        .replace(/e.*$/, '')
+        .replace(/[-.]/g, '')
+        .replace(/^0+|0+$/g, '').length;
+    // From below the smallest normal FLOAT, 1.2e-38, to near the largest,
+    // 3.4e38, and a run above 2^28, where DuckDB often writes every digit.
+    const read = db.readRows(`SELECT v, v::VARCHAR FROM (
+      SELECT (((i * 7_919) % 100_003 - 50_000) * pow(10, i % 70 - 40))::FLOAT FROM range(5_000) t(i)
+      UNION ALL SELECT (268_435_456 + i * 16)::FLOAT FROM range(5_000) t(i)
+    ) t(v)`) as [number, string][];
+    const differing = read.filter(
+      ([ours, duckdb]) =>
+        Math.fround(ours) !== Math.fround(Number(duckdb)) || digits(String(ours)) > digits(duckdb),
+    );
+    expect(differing).toEqual([]);
+  });
+
+  it('hands a DOUBLE over as it is', () => {
+    expect(db.readRows(`SELECT 0.1::DOUBLE, 1e300::DOUBLE, NULL::DOUBLE`)).toEqual([
+      [0.1, 1e300, null],
+    ]);
+  });
+
+  it('writes NaN and infinity as DuckDB does', () => {
+    expectDuckDbText(
+      db,
+      `VALUES ('nan'::DOUBLE), ('inf'::DOUBLE), ('-inf'::DOUBLE), ('nan'::FLOAT), ('-inf'::FLOAT)`,
     );
   });
 });

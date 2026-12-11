@@ -1,7 +1,8 @@
 // @vitest-environment node
 /**
- * Date, time and timestamp cells end to end: real DuckDB-WASM results, read
- * with the engine's row reader. Each value is written as DuckDB writes it.
+ * Date, time, timestamp and interval cells end to end: real DuckDB-WASM
+ * results, read with the engine's row reader. Each value is written as DuckDB
+ * writes it.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { expectDuckDbText, openTestDuckDB, type TestDuckDB } from './duckdbForTests';
@@ -33,6 +34,41 @@ describe('time cells from DuckDB', () => {
   it('writes times as DuckDB does, to the nanosecond', () => {
     expectDuckDbText(db, `VALUES (TIME '00:00:00'), (TIME '12:34:56.5'), (TIME '24:00:00')`);
     expectDuckDbText(db, `VALUES (TIME_NS '12:34:56.123456789')`);
+  });
+});
+
+describe('interval cells from DuckDB', () => {
+  it('writes intervals as DuckDB does', () => {
+    expectDuckDbText(
+      db,
+      `VALUES (INTERVAL '1 day'), (INTERVAL '-1 day'), (INTERVAL '1 month'), (INTERVAL '1 year'),
+        (INTERVAL '1 year 2 months 3 days 04:05:06.789'), (INTERVAL '-1 day 00:00:01'),
+        (INTERVAL '-00:00:00.000001'), (INTERVAL '0 seconds'), (INTERVAL '1000 hours'), (NULL)`,
+    );
+  });
+
+  it('refuses an interval whose time part DuckDB cannot send', () => {
+    expect(() => db.readRows(`SELECT to_hours(3_000_000)`)).toThrow(
+      'DuckDB cannot send an INTERVAL whose time part is longer than 2,562,047 hours.',
+    );
+  });
+
+  it('writes the difference of two timestamps', () => {
+    expect(
+      db.readRows(`SELECT TIMESTAMP '2024-01-01' - TIMESTAMP '1000-01-01 00:00:00.5'`),
+    ).toEqual([['374007 days 23:59:59.5']]);
+  });
+
+  it('writes each part with its sign, across wide ranges', () => {
+    // Months, days and microseconds that each run from negative to positive
+    // at their own pace, so every mix of signs and of zero parts shows up. The
+    // time part stays within the 292 years DuckDB can send as nanoseconds.
+    expectDuckDbText(
+      db,
+      `SELECT to_months((i % 37 - 18) * 7) + to_days((i % 23 - 11) * 1_234)
+        + to_microseconds((i - 1_000) * 4_567_891_234_567)
+        FROM range(2_000) t(i)`,
+    );
   });
 });
 

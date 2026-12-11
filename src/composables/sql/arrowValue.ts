@@ -1,44 +1,31 @@
 /**
- * The value a cell holds in the result table. An object becomes JSON text,
- * which `CellValue` shows as an expandable token, the same as VARIANT through
- * `CAST(… AS JSON)`. A UNION is read through Arrow's `get()`, which can hand
- * over an Arrow row. As text, the row stays out of Vue's `reactive()`, which
- * throws on it: the row is a `Proxy` whose `isExtensible` trap does not match
- * its target.
+ * The value a cell holds in the result table. The array or object read from a
+ * LIST, ARRAY, STRUCT or MAP becomes JSON text, which `CellValue` shows as an
+ * expandable token, the same as VARIANT through `CAST(… AS JSON)`.
  */
-export function toPlainCellValue(value: unknown): unknown {
-  if (value === null || value === undefined) return value;
-
-  // Primitives, including bigint, are already safe.
-  if (typeof value !== 'object') return value;
-
-  // Binary is not a proxy, so it stays as it is.
-  if (ArrayBuffer.isView(value)) return value;
-
-  return toJsonText(value);
-}
-
-function toJsonText(value: object): string {
-  try {
-    // JSON has no BigInt, and i64 columns are common in Iceberg metadata, so a
-    // BigInt is written as text. An Arrow row writes itself through its toJSON.
-    return JSON.stringify(value, (_key, v) => (typeof v === 'bigint' ? v.toString() : v));
-  } catch {
-    // A shape we cannot serialise is still better shown than crashing.
-    return String(value);
-  }
+function toPlainCellValue(value: unknown): unknown {
+  if (value === null || typeof value !== 'object') return value;
+  // JSON has no BigInt, so a BIGINT, common in Iceberg metadata, is written as text.
+  return JSON.stringify(value, (_key, v) => (typeof v === 'bigint' ? v.toString() : v));
 }
 
 /** Arrow's type ids, the same in every apache-arrow version. */
+const ARROW_FLOAT = 3;
+const ARROW_BINARY = 4;
 const ARROW_DECIMAL = 7;
 const ARROW_DATE = 8;
 const ARROW_TIME = 9;
 const ARROW_TIMESTAMP = 10;
+const ARROW_INTERVAL = 11;
 const ARROW_LIST = 12;
 const ARROW_STRUCT = 13;
+const ARROW_UNION = 14;
 /** Arrow's fixed-size list, which is DuckDB's ARRAY. */
 const ARROW_FIXED_SIZE_LIST = 16;
 const ARROW_MAP = 17;
+
+/** Arrow's precision of a FLOAT; a DOUBLE has 2. */
+const SINGLE_PRECISION = 1;
 
 /** The parts of an Arrow type the readers use. */
 interface ArrowType {
@@ -46,6 +33,9 @@ interface ArrowType {
   unit?: number;
   timezone?: string | null;
   scale?: number;
+  precision?: number;
+  /** The index of the UNION member each type id names. */
+  typeIdToChildIndex?: Record<number, number>;
   children?: readonly { name: string; type: ArrowType }[];
 }
 
@@ -56,6 +46,8 @@ const pad = (n: number | bigint, width = 2) => String(n).padStart(width, '0');
 /** Ticks per second and fraction digits per Arrow time unit: s, ms, µs, ns. */
 const TICKS_PER_SECOND = [1n, 1_000n, 1_000_000n, 1_000_000_000n];
 const FRACTION_DIGITS = [0, 3, 6, 9];
+/** Arrow's time unit for nanoseconds, an index into the two lists above. */
+const NANOSECOND_UNIT = 3;
 
 /** DuckDB's `infinity` (negated for `-infinity`): the largest DATE day count and TIMESTAMP tick count. */
 const INFINITE_DAYS = 2_147_483_647;
@@ -139,6 +131,30 @@ function formatTime(ticks: bigint, unit: number): string {
   return clock(Number(seconds)) + fraction;
 }
 
+/**
+ * An INTERVAL as DuckDB writes it, such as `1 year 2 months -3 days 04:05:06.789`.
+ * A part that is zero is left out, and an interval of zero is `00:00:00`.
+ */
+function formatInterval(months: number, days: number, nanoseconds: bigint): string {
+  const years = Math.trunc(months / 12);
+  const count = (n: number, unit: string) =>
+    n === 0 ? [] : [`${n} ${unit}${Math.abs(n) === 1 ? '' : 's'}`];
+  const parts = [
+    ...count(years, 'year'),
+    ...count(months - years * 12, 'month'),
+    ...count(days, 'day'),
+  ];
+  if (nanoseconds !== 0n || parts.length === 0) {
+    const negative = nanoseconds < 0n;
+    const [seconds, fraction] = splitSeconds(
+      negative ? -nanoseconds : nanoseconds,
+      NANOSECOND_UNIT,
+    );
+    parts.push(`${negative ? '-' : ''}${clock(Number(seconds))}${fraction}`);
+  }
+  return parts.join(' ');
+}
+
 // ── Decimals ──────────────────────────────────────────────────────────
 
 /**
@@ -154,6 +170,37 @@ function formatDecimal(value: unknown, scale: number): string {
   return `${sign}${digits.slice(0, -scale)}.${digits.slice(-scale)}`;
 }
 
+// ── Floats and bytes ──────────────────────────────────────────────────
+
+/** NaN and infinity as DuckDB writes them. */
+const nonFinite = (value: number) => (Number.isNaN(value) ? 'nan' : value > 0 ? 'inf' : '-inf');
+
+/**
+ * A finite FLOAT as the shortest number that reads back as the same FLOAT: 0.1,
+ * which as a double is 0.10000000149011612. Nine digits always read back.
+ */
+function shortestFloat(value: number): number {
+  for (let digits = 1; ; digits++) {
+    const shorter = Number(value.toPrecision(digits));
+    if (Math.fround(shorter) === value) return shorter;
+  }
+}
+
+/** A byte DuckDB writes as it is in a BLOB: printable ASCII except `\`, `'` and `"`. */
+const isPlainByte = (byte: number) =>
+  byte >= 0x20 && byte <= 0x7e && byte !== 0x5c && byte !== 0x27 && byte !== 0x22;
+
+/** A BLOB as DuckDB writes it: `\xAA\x00ab`, each other byte as `\x` and two hex digits. */
+function formatBlob(bytes: Uint8Array): string {
+  let text = '';
+  for (const byte of bytes) {
+    text += isPlainByte(byte)
+      ? String.fromCharCode(byte)
+      : `\\x${byte.toString(16).toUpperCase().padStart(2, '0')}`;
+  }
+  return text;
+}
+
 // ── Reading columns ───────────────────────────────────────────────────
 
 /** The parts of one chunk of an Arrow vector the readers use. */
@@ -166,6 +213,8 @@ interface ArrowChunk {
   valueOffsets?: ArrayLike<number> | null;
   /** Items per cell of an ARRAY. */
   stride: number;
+  /** The type id of each row of a UNION. */
+  typeIds?: ArrayLike<number>;
   getValid(index: number): boolean;
 }
 
@@ -215,12 +264,21 @@ function bindGet(format: (value: any) => unknown): BindColumn {
 }
 
 /**
- * How to read a column's values by its type: dates, times and decimals as text,
- * a LIST or ARRAY as a JavaScript array, a STRUCT or MAP as an object, and the
- * values inside them the same way.
+ * How to read a column's values by its type: dates, times, intervals, decimals
+ * and BLOBs as text, a LIST or ARRAY as a JavaScript array, a STRUCT or MAP as
+ * an object, a UNION as the value of its member, and the values inside them the
+ * same way.
  */
 function binderFor(type: ArrowType): BindColumn {
   switch (type.typeId) {
+    case ARROW_FLOAT: {
+      const finite = type.precision === SINGLE_PRECISION ? shortestFloat : (v: number) => v;
+      return bindGet((v: number) => (Number.isFinite(v) ? finite(v) : nonFinite(v)));
+    }
+    case ARROW_BINARY:
+      // DuckDB also sends a BIT and a VARINT as bytes. They show their bytes,
+      // as a BLOB does, and not their value.
+      return bindGet(formatBlob);
     case ARROW_DECIMAL:
       return bindGet((v) => formatDecimal(v, type.scale!));
     case ARROW_DATE:
@@ -238,6 +296,28 @@ function binderFor(type: ArrowType): BindColumn {
           chunk.getValid(index) ? formatTimestamp(ticks[index]!, type.unit!, zoned) : null;
       };
     }
+    case ARROW_INTERVAL:
+      // DuckDB sends months, days and nanoseconds, four 32-bit words per value.
+      // The apache-arrow version in DuckDB-WASM reads one word per value, as
+      // months, so the words are read here.
+      return (column) => {
+        const chunk = onlyChunk(column);
+        const words = chunk.values as Int32Array;
+        return (index) => {
+          if (!chunk.getValid(index)) return null;
+          const at = 4 * index;
+          const nanoseconds = (BigInt(words[at + 3]!) << 32n) + BigInt(words[at + 2]! >>> 0);
+          // DuckDB holds whole microseconds. Past 2,562,047 hours, their count
+          // in nanoseconds overflows, and is then rarely a whole microsecond.
+          if (nanoseconds % 1000n !== 0n) {
+            throw new Error(
+              'DuckDB cannot send an INTERVAL whose time part is longer than 2,562,047 hours. ' +
+                'Cast it to VARCHAR to see it.',
+            );
+          }
+          return formatInterval(words[at]!, words[at + 1]!, nanoseconds);
+        };
+      };
     case ARROW_LIST:
     case ARROW_FIXED_SIZE_LIST: {
       const bindItems = binderFor(type.children![0]!.type);
@@ -290,6 +370,17 @@ function binderFor(type: ArrowType): BindColumn {
             ]),
           );
         };
+      };
+    }
+    case ARROW_UNION: {
+      // DuckDB sends a sparse union: each member's column has a row for every
+      // row of the union, and the row's type id names the member that holds
+      // its value. A NULL is NULL in that member.
+      const bindMembers = type.children!.map((f) => binderFor(f.type));
+      return (column) => {
+        const typeIds = onlyChunk(column).typeIds!;
+        const readMembers = bindMembers.map((bind, j) => bind(column.getChildAt(j)!));
+        return (index) => readMembers[type.typeIdToChildIndex![typeIds[index]!]!]!(index);
       };
     }
     default:

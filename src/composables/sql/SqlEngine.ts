@@ -459,9 +459,9 @@ export class SqlEngine {
       // main thread stays responsive during large result sets.
       const BATCH_SIZE = 2000;
 
-      for (const row of resultRows(result)) {
-        if (rows.length === rowsToRead) break;
-        rows.push(row);
+      const rowReader = resultRows(result);
+      while (rows.length < rowsToRead) {
+        rows.push(rowReader.next().value);
         if (rows.length % BATCH_SIZE === 0) {
           await new Promise<void>((res) => setTimeout(res, 0));
           if (this._cancelRequested) throw new Error(QUERY_CANCELLED);

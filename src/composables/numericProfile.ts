@@ -42,8 +42,8 @@ export interface NumericProfile {
   std: number | null;
 }
 
-/** Engine cells can arrive as numbers, bigints or quoted text. */
-const toNumber = (v: unknown): number => Number(String(v ?? '').replace(/"/g, ''));
+/** Cells arrive as numbers, or as bigints for counts; a NULL reads as 0. */
+const toNumber = (v: unknown): number => Number(v ?? 0);
 
 /**
  * Bin counts, mean and sample standard deviation (as `stddev_samp`) from the

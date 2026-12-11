@@ -1,11 +1,12 @@
 // @vitest-environment node
 /**
- * LIST, ARRAY, STRUCT and MAP cells end to end: real DuckDB-WASM results, read
- * with the engine's row reader. The values inside are written as at the top
- * level, and the cell becomes JSON text.
+ * LIST, ARRAY, STRUCT, MAP and UNION cells end to end: real DuckDB-WASM
+ * results, read with the engine's row reader. The values inside are written as
+ * at the top level, and the cell becomes JSON text. A UNION shows the value of
+ * its member.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { openTestDuckDB, type TestDuckDB } from './duckdbForTests';
+import { expectDuckDbText, openTestDuckDB, type TestDuckDB } from './duckdbForTests';
 
 let db: TestDuckDB;
 beforeAll(async () => {
@@ -92,6 +93,42 @@ describe('nested cells from DuckDB', () => {
       [null, null, null, '[]'],
       ['{"a":"1","d":null}', '["1.0"]', '{"k":"1.0"}', '[]'],
     ]);
+  });
+
+  it('writes intervals, BLOBs and FLOATs inside a list', () => {
+    expect(
+      db.readRows(`SELECT [INTERVAL '1 day', INTERVAL '1 month 00:00:00.5'],
+        ['\\xAA\\x00a'::BLOB, 'hi'::BLOB], [0.1::FLOAT]`),
+    ).toEqual([['["1 day","1 month 00:00:00.5"]', '["\\\\xAA\\\\x00a","hi"]', '[0.1]']]);
+  });
+
+  it('writes NaN and infinity inside a list as DuckDB does', () => {
+    expect(db.readRows(`SELECT ['nan'::DOUBLE, 'inf'::DOUBLE, '-inf'::DOUBLE, 0.5]`)).toEqual([
+      ['["nan","inf","-inf",0.5]'],
+    ]);
+  });
+
+  it('writes a union as the value of its member', () => {
+    const union = 'UNION(n DECIMAL(4,1), s VARCHAR, d DATE)';
+    expectDuckDbText(
+      db,
+      `VALUES (union_value(n := 1.5)::${union}), ('x'::${union}),
+        (DATE '2024-01-02'::${union}), (NULL::${union})`,
+    );
+    expect(db.readRows(`SELECT [union_value(n := 2.5)::${union}, 'x'::${union}]`)).toEqual([
+      ['["2.5","x"]'],
+    ]);
+  });
+
+  it('hands every cell over as a primitive', () => {
+    // Vue's reactive() throws on an Arrow row.
+    const cells = db
+      .readRows(
+        `SELECT [1], {'a': [2]}, MAP {1: {'b': 3}}, [1, 2]::INTEGER[2], (1, 'a'),
+          union_value(n := 1)::UNION(n INTEGER, s VARCHAR), 'x'::BLOB, INTERVAL '1 day'`,
+      )
+      .flat();
+    expect(cells.filter((cell) => typeof cell === 'object')).toEqual([]);
   });
 
   it('finds the items of each row, in every batch', () => {

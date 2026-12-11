@@ -129,12 +129,12 @@ describe('histogramQuery + readHistogram', () => {
     closeTo(p.std, ref.std, scale);
   });
 
-  it('reads counts that arrive as quoted text', () => {
+  it('reads counts that arrive as bigints', () => {
     const p = readHistogram(
       ['b', 'cnt', 'mean_s', 'var_s'],
       [
-        ['"0"', '"2"', 0.25, 0],
-        ['"99"', 1n, 1, null],
+        [0, 2n, 0.25, 0],
+        [99, 1n, 1, null],
       ],
       0,
       1,
