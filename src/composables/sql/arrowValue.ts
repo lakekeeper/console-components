@@ -1,16 +1,10 @@
 /**
- * Flattening for Arrow cell values, applied before they reach reactive state.
- *
- * Arrow represents a struct/map row as a JS `Proxy` whose handler does not
- * answer `isExtensible` consistently with its target. Vue's `reactive()` walks
- * into nested objects and calls that trap, which throws
- * `'isExtensible' on proxy: trap result does not reflect extensibility` and
- * takes down whatever was rendering the rows.
- *
- * Containers are therefore rendered as JSON text rather than kept as objects:
- * strings cannot be made reactive, and `CellValue` already shows a `{`/`[`
- * string as an expandable token — the same treatment VARIANT gets through
- * `CAST(… AS JSON)`.
+ * The value a cell holds in the result table. An object becomes JSON text,
+ * which `CellValue` shows as an expandable token, the same as VARIANT through
+ * `CAST(… AS JSON)`. A UNION is read through Arrow's `get()`, which can hand
+ * over an Arrow row. As text, the row stays out of Vue's `reactive()`, which
+ * throws on it: the row is a `Proxy` whose `isExtensible` trap does not match
+ * its target.
  */
 export function toPlainCellValue(value: unknown): unknown {
   if (value === null || value === undefined) return value;
@@ -18,9 +12,7 @@ export function toPlainCellValue(value: unknown): unknown {
   // Primitives, including bigint, are already safe.
   if (typeof value !== 'object') return value;
 
-  // Dates and binary are rendered by their own formatting, and neither is a
-  // proxy — leave them as they are.
-  if (value instanceof Date) return value;
+  // Binary is not a proxy, so it stays as it is.
   if (ArrayBuffer.isView(value)) return value;
 
   return toJsonText(value);
@@ -28,171 +20,299 @@ export function toPlainCellValue(value: unknown): unknown {
 
 function toJsonText(value: object): string {
   try {
-    const plain = unwrap(value);
-    // BigInt is not JSON-serialisable, and i64 columns are common in Iceberg
-    // metadata, so it becomes text rather than throwing.
-    return JSON.stringify(plain, (_key, v) => (typeof v === 'bigint' ? v.toString() : v));
+    // JSON has no BigInt, and i64 columns are common in Iceberg metadata, so a
+    // BigInt is written as text. An Arrow row writes itself through its toJSON.
+    return JSON.stringify(value, (_key, v) => (typeof v === 'bigint' ? v.toString() : v));
   } catch {
     // A shape we cannot serialise is still better shown than crashing.
     return String(value);
   }
 }
 
-function unwrap(value: any): unknown {
-  if (typeof value?.toJSON === 'function') return value.toJSON();
-  // Arrow vectors (list columns) expose toArray rather than toJSON.
-  if (typeof value?.toArray === 'function') return Array.from(value.toArray());
-  return value;
+/** Arrow's type ids, the same in every apache-arrow version. */
+const ARROW_DECIMAL = 7;
+const ARROW_DATE = 8;
+const ARROW_TIME = 9;
+const ARROW_TIMESTAMP = 10;
+const ARROW_LIST = 12;
+const ARROW_STRUCT = 13;
+/** Arrow's fixed-size list, which is DuckDB's ARRAY. */
+const ARROW_FIXED_SIZE_LIST = 16;
+const ARROW_MAP = 17;
+
+/** The parts of an Arrow type the readers use. */
+interface ArrowType {
+  typeId: number;
+  unit?: number;
+  timezone?: string | null;
+  scale?: number;
+  children?: readonly { name: string; type: ArrowType }[];
 }
 
 // ── Dates and times ───────────────────────────────────────────────────
 
-/** Arrow's type ids, the same in every apache-arrow version. */
-const ARROW_DATE = 8;
-const ARROW_TIME = 9;
-const ARROW_TIMESTAMP = 10;
-/** Microseconds per Arrow time unit: second, millisecond, microsecond, nanosecond. */
-const MICROS_PER_UNIT = [1_000_000, 1000, 1, 0.001];
-
-const pad = (n: number, w = 2) => String(n).padStart(w, '0');
-/** `.789123`, trailing zeros dropped, nothing for a whole second — as DuckDB prints it. */
-const fraction = (micros: number) => (micros ? `.${pad(micros, 6).replace(/0+$/, '')}` : '');
-
-/** Arrow hands a DATE over as milliseconds since 1970; DuckDB writes `2024-07-01`. */
-function formatDate(value: unknown): unknown {
-  const ms = value instanceof Date ? value.getTime() : Number(value);
-  return Number.isFinite(ms) ? new Date(ms).toISOString().slice(0, 10) : value;
-}
-
-/** `2024-07-01 12:34:56` in UTC, with a four-digit year and `(BC)` before year 1, as DuckDB writes it. */
-function utcClock(d: Date): string {
-  const year = d.getUTCFullYear();
-  const date =
-    `${pad(year > 0 ? year : 1 - year, 4)}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ` +
-    `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
-  return year > 0 ? date : `${date} (BC)`;
-}
-
-/**
- * Fallback for a TIMESTAMP whose raw ticks cannot be read: Arrow's `get()`
- * hands it over as fractional milliseconds since 1970, which keeps the
- * microsecond only near the present. Written out in UTC (a TIMESTAMP has no
- * zone, and showing it in the viewer's would move the wall-clock time), with
- * `+00` where the column has a zone.
- */
-function formatTimestamp(value: unknown, zoned: boolean): unknown {
-  const ms = value instanceof Date ? value.getTime() : Number(value);
-  if (!Number.isFinite(ms)) return value;
-  const whole = Math.floor(ms);
-  const micros = (whole - Math.floor(whole / 1000) * 1000) * 1000 + Math.round((ms - whole) * 1000);
-  const text = utcClock(new Date(whole)) + fraction(micros);
-  return zoned ? `${text}+00` : text;
-}
+const pad = (n: number | bigint, width = 2) => String(n).padStart(width, '0');
 
 /** Ticks per second and fraction digits per Arrow time unit: s, ms, µs, ns. */
 const TICKS_PER_SECOND = [1n, 1_000n, 1_000_000n, 1_000_000_000n];
 const FRACTION_DIGITS = [0, 3, 6, 9];
 
+/** DuckDB's `infinity` (negated for `-infinity`): the largest DATE day count and TIMESTAMP tick count. */
+const INFINITE_DAYS = 2_147_483_647;
+const INFINITE_TICKS = 9_223_372_036_854_775_807n;
+
+/** `a` divided by `b`, rounded down, and the remainder, which is never negative. */
+function divMod(a: bigint, b: bigint): [bigint, bigint] {
+  const rest = ((a % b) + b) % b;
+  return [(a - rest) / b, rest];
+}
+
 /**
- * A TIMESTAMP from its raw tick count, exact at every unit: nanoseconds keep
- * all nine digits, and the year 9999 keeps its microseconds — both of which
- * the float milliseconds from Arrow's `get()` lose.
+ * The whole seconds of a tick count, and the rest as `.789123` with trailing
+ * zeros dropped (empty for a whole second), as DuckDB writes it.
  */
-export function formatTimestampTicks(ticks: bigint, unit: number, zoned: boolean): string {
-  const perSecond = TICKS_PER_SECOND[unit] ?? 1_000_000n;
-  let seconds = ticks / perSecond;
-  let sub = ticks % perSecond;
-  // BigInt division truncates toward zero; a time before 1970 borrows a second.
-  if (sub < 0n) {
-    seconds -= 1n;
-    sub += perSecond;
+function splitSeconds(ticks: bigint, unit: number): [bigint, string] {
+  const [seconds, rest] = divMod(ticks, TICKS_PER_SECOND[unit]!);
+  return [seconds, rest ? `.${pad(rest, FRACTION_DIGITS[unit]).replace(/0+$/, '')}` : ''];
+}
+
+/** `12:34:56` from seconds since midnight. */
+function clock(seconds: number): string {
+  return `${pad(Math.floor(seconds / 3600))}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`;
+}
+
+/**
+ * `2024-07-01` from days since 1970, in the Gregorian calendar, which DuckDB
+ * also uses before 1582. The year has at least four digits; a year before 1 is
+ * written as DuckDB does, `0044-03-15 (BC)` for the year -43. The steps follow
+ * Howard Hinnant's `civil_from_days`, with years that start in March.
+ */
+function dateFromDays(days: number): string {
+  const z = days + 719_468;
+  const era = Math.floor(z / 146_097);
+  const dayOfEra = z - era * 146_097;
+  const yearOfEra = Math.floor(
+    (dayOfEra -
+      Math.floor(dayOfEra / 1460) +
+      Math.floor(dayOfEra / 36_524) -
+      Math.floor(dayOfEra / 146_096)) /
+      365,
+  );
+  const dayOfYear =
+    dayOfEra - (365 * yearOfEra + Math.floor(yearOfEra / 4) - Math.floor(yearOfEra / 100));
+  const monthFromMarch = Math.floor((5 * dayOfYear + 2) / 153);
+  const day = dayOfYear - Math.floor((153 * monthFromMarch + 2) / 5) + 1;
+  const month = monthFromMarch < 10 ? monthFromMarch + 3 : monthFromMarch - 9;
+  const year = era * 400 + yearOfEra + (month <= 2 ? 1 : 0);
+  const text = `${pad(year > 0 ? year : 1 - year, 4)}-${pad(month)}-${pad(day)}`;
+  return year > 0 ? text : `${text} (BC)`;
+}
+
+/**
+ * Arrow hands a DATE over as milliseconds since 1970: its day count times
+ * 86,400,000, which a double holds exactly, so dividing gives the day count back.
+ */
+function formatDate(ms: number): string {
+  const days = Math.round(ms / 86_400_000);
+  if (Math.abs(days) === INFINITE_DAYS) return days > 0 ? 'infinity' : '-infinity';
+  return dateFromDays(days);
+}
+
+/**
+ * A TIMESTAMP from its tick count, in UTC: a TIMESTAMP has no zone, and showing
+ * it in the viewer's would move the wall-clock time. A column with a zone gets
+ * `+00`.
+ */
+function formatTimestamp(ticks: bigint, unit: number, zoned: boolean): string {
+  if (ticks === INFINITE_TICKS || ticks === -INFINITE_TICKS) {
+    return ticks > 0n ? 'infinity' : '-infinity';
   }
-  const d = new Date(Number(seconds) * 1000);
-  if (!Number.isFinite(d.getTime())) return ticks.toString();
-  const digits = FRACTION_DIGITS[unit] ?? 6;
-  const frac = sub ? `.${sub.toString().padStart(digits, '0').replace(/0+$/, '')}` : '';
-  const text = utcClock(d) + frac;
+  const [seconds, fraction] = splitSeconds(ticks, unit);
+  const [days, secondOfDay] = divMod(seconds, 86_400n);
+  const text = `${dateFromDays(Number(days))} ${clock(Number(secondOfDay))}${fraction}`;
   return zoned ? `${text}+00` : text;
 }
 
 /** Arrow hands a TIME over as a count of its unit since midnight. */
-function formatTime(value: unknown, unit: number): unknown {
-  const n = typeof value === 'bigint' ? Number(value) : Number(value);
-  if (!Number.isFinite(n)) return value;
-  const micros = Math.round(n * (MICROS_PER_UNIT[unit] ?? 1));
-  const secs = Math.floor(micros / 1_000_000);
-  return (
-    `${pad(Math.floor(secs / 3600))}:${pad(Math.floor(secs / 60) % 60)}:${pad(secs % 60)}` +
-    fraction(micros % 1_000_000)
-  );
+function formatTime(ticks: bigint, unit: number): string {
+  const [seconds, fraction] = splitSeconds(ticks, unit);
+  return clock(Number(seconds)) + fraction;
 }
+
+// ── Decimals ──────────────────────────────────────────────────────────
 
 /**
- * How to turn one column's values into what the result table shows, picked
- * once per column from its Arrow type. Dates and times otherwise reach the
- * table as bare numbers (1749427200000 for 2025-06-09).
+ * Arrow hands a DECIMAL over as its unscaled integer, whose `String()` is that
+ * integer with its sign: 1861800 for 18618.00 at scale 2. The column's scale
+ * places the decimal point.
  */
-export function cellConverter(type: unknown): (value: unknown) => unknown {
-  const t = type as { typeId?: number; unit?: number; timezone?: string | null } | undefined;
-  const plain = (v: unknown) => (v === null || v === undefined ? v : toPlainCellValue(v));
-  switch (t?.typeId) {
-    case ARROW_DATE:
-      return (v) => (v === null || v === undefined ? v : formatDate(v));
-    case ARROW_TIMESTAMP:
-      return (v) => (v === null || v === undefined ? v : formatTimestamp(v, !!t.timezone));
-    case ARROW_TIME:
-      return (v) => (v === null || v === undefined ? v : formatTime(v, t.unit ?? 2));
-    default:
-      return plain;
-  }
+function formatDecimal(value: unknown, scale: number): string {
+  const unscaled = String(value);
+  if (scale === 0) return unscaled;
+  const sign = unscaled.startsWith('-') ? '-' : '';
+  const digits = unscaled.slice(sign.length).padStart(scale + 1, '0');
+  return `${sign}${digits.slice(0, -scale)}.${digits.slice(-scale)}`;
 }
 
-/** The parts of an Arrow vector a reader needs, so tests can hand in real or stand-in vectors. */
+// ── Reading columns ───────────────────────────────────────────────────
+
+/** The parts of one chunk of an Arrow vector the readers use. */
 interface ArrowChunk {
-  length: number;
   values: unknown;
+  /**
+   * Where the items of each LIST or MAP cell start in the chunk's child. One
+   * more entry marks where the last cell ends.
+   */
+  valueOffsets?: ArrayLike<number> | null;
+  /** Items per cell of an ARRAY. */
+  stride: number;
   getValid(index: number): boolean;
 }
-export interface ArrowColumn {
+
+/** The parts of an Arrow vector the readers use. */
+interface ArrowColumn {
+  data: readonly ArrowChunk[];
   get(index: number): unknown;
-  data?: readonly ArrowChunk[];
+  getChildAt(index: number): ArrowColumn | null;
 }
 
+/** Reads the value at an index of the column it is bound to. */
+type ReadAt = (index: number) => unknown;
+
+/** Binds a reader to one batch's column. */
+type BindColumn = (column: ArrowColumn) => ReadAt;
+
 /**
- * A timestamp's raw tick count at `index`: `null` for NULL, `undefined` when
- * the vector does not keep its ticks as a BigInt64Array (then the caller falls
- * back to `get()`). A sliced chunk's values are already sliced; only its
- * validity bitmap carries the offset, which `getValid` applies.
+ * The chunk of a batch's column. A record batch holds each column, and each
+ * child of a nested column, as one chunk, so an index into the column is an
+ * index into that chunk.
  */
-function rawTicks(column: ArrowColumn, index: number): bigint | null | undefined {
-  let local = index;
-  for (const chunk of column.data ?? []) {
-    if (local < chunk.length) {
-      if (!chunk.getValid(local)) return null;
-      return chunk.values instanceof BigInt64Array ? chunk.values[local] : undefined;
-    }
-    local -= chunk.length;
+function onlyChunk(column: ArrowColumn): ArrowChunk {
+  if (column.data.length !== 1) {
+    throw new Error(`A batch column has ${column.data.length} chunks; the reader expects one.`);
   }
-  return undefined;
+  return column.data[0]!;
 }
 
 /**
- * Like `cellConverter`, but reads the cell from its column, so a TIMESTAMP is
- * formatted from its exact ticks rather than from `get()`'s lossy milliseconds.
+ * Where the items of a LIST, ARRAY or MAP cell lie in the column's child, as
+ * [begin, end), or null for NULL.
  */
-export function cellReader(
-  type: unknown,
-): (column: ArrowColumn | null | undefined, index: number) => unknown {
-  const convert = cellConverter(type);
-  const t = type as { typeId?: number; unit?: number; timezone?: string | null } | undefined;
-  if (t?.typeId !== ARROW_TIMESTAMP) return (column, index) => convert(column?.get(index));
-  const unit = t.unit ?? 2;
-  const zoned = !!t.timezone;
-  return (column, index) => {
-    if (!column) return undefined;
-    const ticks = rawTicks(column, index);
-    if (ticks === null) return null;
-    if (ticks === undefined) return convert(column.get(index));
-    return formatTimestampTicks(ticks, unit, zoned);
+function itemRange(chunk: ArrowChunk, index: number): [number, number] | null {
+  if (!chunk.getValid(index)) return null;
+  const offsets = chunk.valueOffsets;
+  return offsets
+    ? [offsets[index]!, offsets[index + 1]!]
+    : [index * chunk.stride, (index + 1) * chunk.stride];
+}
+
+/** Reads through Arrow's `get()`, and writes each value that is not NULL with `format`. */
+function bindGet(format: (value: any) => unknown): BindColumn {
+  return (column) => (index) => {
+    const value = column.get(index);
+    return value === null ? null : format(value);
   };
+}
+
+/**
+ * How to read a column's values by its type: dates, times and decimals as text,
+ * a LIST or ARRAY as a JavaScript array, a STRUCT or MAP as an object, and the
+ * values inside them the same way.
+ */
+function binderFor(type: ArrowType): BindColumn {
+  switch (type.typeId) {
+    case ARROW_DECIMAL:
+      return bindGet((v) => formatDecimal(v, type.scale!));
+    case ARROW_DATE:
+      return bindGet(formatDate);
+    case ARROW_TIME:
+      return bindGet((v) => formatTime(BigInt(v), type.unit!));
+    case ARROW_TIMESTAMP: {
+      // From the exact ticks: Arrow's `get()` turns them into float
+      // milliseconds, which lose nanoseconds and, far from 1970, microseconds.
+      const zoned = !!type.timezone;
+      return (column) => {
+        const chunk = onlyChunk(column);
+        const ticks = chunk.values as BigInt64Array;
+        return (index) =>
+          chunk.getValid(index) ? formatTimestamp(ticks[index]!, type.unit!, zoned) : null;
+      };
+    }
+    case ARROW_LIST:
+    case ARROW_FIXED_SIZE_LIST: {
+      const bindItems = binderFor(type.children![0]!.type);
+      return (column) => {
+        const chunk = onlyChunk(column);
+        const readItem = bindItems(column.getChildAt(0)!);
+        return (index) => {
+          const range = itemRange(chunk, index);
+          if (!range) return null;
+          const [begin, end] = range;
+          return Array.from({ length: end - begin }, (_, i) => readItem(begin + i));
+        };
+      };
+    }
+    case ARROW_STRUCT: {
+      const fields = type.children!.map((f) => [f.name, binderFor(f.type)] as const);
+      // DuckDB leaves the fields of a tuple such as (1, 2) unnamed; it becomes an array.
+      const unnamed = fields.every(([name]) => name === '');
+      return (column) => {
+        const chunk = onlyChunk(column);
+        const readFields = fields.map(
+          ([name, bind], j) => [name, bind(column.getChildAt(j)!)] as const,
+        );
+        return (index) => {
+          if (!chunk.getValid(index)) return null;
+          return unnamed
+            ? readFields.map(([, read]) => read(index))
+            : Object.fromEntries(readFields.map(([name, read]) => [name, read(index)]));
+        };
+      };
+    }
+    case ARROW_MAP: {
+      const [bindKeys, bindValues] = type.children![0]!.type.children!.map((f) =>
+        binderFor(f.type),
+      );
+      return (column) => {
+        const chunk = onlyChunk(column);
+        const entries = column.getChildAt(0)!;
+        const readKey = bindKeys!(entries.getChildAt(0)!);
+        const readValue = bindValues!(entries.getChildAt(1)!);
+        return (index) => {
+          const range = itemRange(chunk, index);
+          if (!range) return null;
+          const [begin, end] = range;
+          // A key that is a LIST or STRUCT is named by its JSON text.
+          return Object.fromEntries(
+            Array.from({ length: end - begin }, (_, i) => [
+              String(toPlainCellValue(readKey(begin + i))),
+              readValue(begin + i),
+            ]),
+          );
+        };
+      };
+    }
+    default:
+      return bindGet((v) => v);
+  }
+}
+
+/** The parts of a query result the row reader uses. */
+interface ArrowResult {
+  schema: { fields: readonly { type: unknown }[] };
+  batches: Iterable<{ numRows: number; getChildAt(index: number): ArrowColumn | null }>;
+}
+
+/**
+ * The rows of a query result, as the result table shows them: each value as
+ * `binderFor` reads it, with a LIST, ARRAY, STRUCT or MAP as JSON text.
+ */
+export function* resultRows(result: ArrowResult): Generator<unknown[]> {
+  const binders = result.schema.fields.map((f) => binderFor(f.type as ArrowType));
+  for (const batch of result.batches) {
+    const readers = binders.map((bind, j) => bind(batch.getChildAt(j)!));
+    for (let row = 0; row < batch.numRows; row++) {
+      yield readers.map((read) => toPlainCellValue(read(row)));
+    }
+  }
 }
