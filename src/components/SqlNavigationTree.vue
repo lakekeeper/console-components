@@ -429,6 +429,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, watch, computed, nextTick } from 'vue';
+import { compareByName, compareTreeItems } from '@/common/resourceOrdering';
 import { useFunctions } from '@/plugins/functions';
 import { stsDisabled, sqlVendingReason } from '@/common/vendedCredentials';
 import { useVisualStore } from '@/stores/visual';
@@ -991,6 +992,9 @@ async function loadWarehouses() {
         };
       });
 
+      // Keep automatic catalog attachment independent of display order.
+      const autoAttachNodes = allNodes.slice(0, AUTO_ATTACH_LIMIT);
+      allNodes.sort(compareByName);
       pendingWarehouses.value = allNodes.slice(TREE_PAGE_SIZE);
       treeItems.value = [
         ...allNodes.slice(0, TREE_PAGE_SIZE),
@@ -1000,7 +1004,7 @@ async function loadWarehouses() {
       // Auto-attach the first few so a small instance is queryable without
       // clicking; beyond that, attaching happens when a warehouse is expanded.
       const catalogUrl = getCatalogUrl();
-      for (const item of allNodes.slice(0, AUTO_ATTACH_LIMIT)) {
+      for (const item of autoAttachNodes) {
         // Attaching a warehouse that vends nothing buys a failed ATTACH and an
         // error blaming the bucket; the node carries the real reason instead.
         if (item.stsOff) continue;
@@ -1071,6 +1075,8 @@ async function loadNamespacesForWarehouse(item: TreeItem) {
           loaded: false,
         };
       });
+
+      item.children.sort(compareByName);
 
       // If the server returned a next-page-token, add a "Load more…" node
       if (response['next-page-token']) {
@@ -1202,7 +1208,7 @@ async function loadChildrenForNamespace(item: TreeItem) {
     }
 
     item.children = children.length
-      ? children
+      ? children.sort(compareTreeItems)
       : [statusNode(item, 'empty', 'No namespaces, tables or views')];
     item.loaded = true;
     treeItems.value = [...treeItems.value];
@@ -1529,6 +1535,7 @@ async function handleLoadMore(loadMoreItem: TreeItem) {
         delete pageTokens.value[parentId];
       }
     }
+    parent.children.sort(compareTreeItems);
   } catch (error: any) {
     logError('[SQL Tree] handleLoadMore', error);
     loadMoreItem.name = 'Load more…';

@@ -427,7 +427,8 @@
 
 <script setup lang="ts">
 import { ref, computed, inject, watch } from 'vue';
-import type { User, Role } from '@/gen/management/types.gen';
+import { compareByName } from '@/common/resourceOrdering';
+import type { GetWarehouseResponse, User, Role } from '@/gen/management/types.gen';
 import { permissionActions } from '@/common/permissionActions';
 import { toPrincipal } from '@/common/principal';
 import { isForbiddenError } from '@/common/errorUtils';
@@ -716,11 +717,9 @@ async function loadWarehouses() {
     loadingWarehouses.value = true;
     warehousesError.value = '';
     const result = await functions.listWarehouses();
-    availableWarehouses.value =
-      result.warehouses?.map((wh: any) => ({
-        id: wh.id,
-        name: wh.name,
-      })) || [];
+    availableWarehouses.value = (result.warehouses ?? [])
+      .map(({ id, name }: GetWarehouseResponse) => ({ id, name }))
+      .sort(compareByName);
   } catch (error) {
     availableWarehouses.value = [];
     warehousesError.value = listRefusal(error, 'warehouses');
