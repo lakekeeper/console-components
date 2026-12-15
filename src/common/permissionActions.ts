@@ -91,6 +91,7 @@ const catalogWarehouseActions: LakekeeperWarehouseAction[] = [
   { action: 'manage_tags' },
   { action: 'accept_moved_namespace' },
   { action: 'register_table' },
+  { action: 'register_view' },
 ];
 
 const catalogNamespaceActions: LakekeeperNamespaceAction[] = [
