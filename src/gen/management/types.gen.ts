@@ -1153,6 +1153,14 @@ export type GetProjectTaskDetailsResponse = ProjectTaskInfo & {
 };
 
 export type GetPurgeQueueConfig = {
+    /**
+     * The config in force: the values the queue runs with. Each value the saved config leaves
+     * out is filled in, and a saved value the queue does not accept is replaced by the one it
+     * uses. `queue-config` holds what was saved. Left out when the queue cannot read the saved
+     * config. Do not save it as the config: that would save every filled-in value, and later
+     * changes to the defaults would not apply.
+     */
+    'effective-config'?: PurgeQueueConfig;
     'max-seconds-since-last-heartbeat'?: number | null;
     'queue-config': PurgeQueueConfig;
 };
@@ -1174,6 +1182,14 @@ export type GetServerAssignmentsResponse = {
 };
 
 export type GetSoftDeletionQueueConfig = {
+    /**
+     * The config in force: the values the queue runs with. Each value the saved config leaves
+     * out is filled in, and a saved value the queue does not accept is replaced by the one it
+     * uses. `queue-config` holds what was saved. Left out when the queue cannot read the saved
+     * config. Do not save it as the config: that would save every filled-in value, and later
+     * changes to the defaults would not apply.
+     */
+    'effective-config'?: SoftDeletionQueueConfig;
     'max-seconds-since-last-heartbeat'?: number | null;
     'queue-config': SoftDeletionQueueConfig;
 };
@@ -1216,6 +1232,14 @@ export type GetTaskDetailsResponse = WarehouseTaskInfo & {
 };
 
 export type GetTaskLogCleanupConfig = {
+    /**
+     * The config in force: the values the queue runs with. Each value the saved config leaves
+     * out is filled in, and a saved value the queue does not accept is replaced by the one it
+     * uses. `queue-config` holds what was saved. Left out when the queue cannot read the saved
+     * config. Do not save it as the config: that would save every filled-in value, and later
+     * changes to the defaults would not apply.
+     */
+    'effective-config'?: TaskLogCleanupConfig;
     'max-seconds-since-last-heartbeat'?: number | null;
     'queue-config': TaskLogCleanupConfig;
 };
@@ -1694,6 +1718,10 @@ export type LakekeeperNamespaceActionCreateView = {
     properties?: {
         [key: string]: string;
     };
+    /**
+     * View ID from the metadata file of a register. Absent on a create or a rename.
+     */
+    view_id?: string | null;
 };
 
 export type LakekeeperNamespaceActionDelete = {
@@ -2897,6 +2925,8 @@ export type LakekeeperWarehouseAction = ({
 } & LakekeeperWarehouseActionGetEndpointStatistics) | ({
     action: 'register_table';
 } & LakekeeperWarehouseActionRegisterTable) | ({
+    action: 'register_view';
+} & LakekeeperWarehouseActionRegisterView) | ({
     action: 'manage_tags';
 } & LakekeeperWarehouseActionManageTags) | ({
     action: 'accept_moved_namespace';
@@ -3028,6 +3058,8 @@ export type LakekeeperWarehouseActionKind = ({
 } & LakekeeperWarehouseActionKindGetEndpointStatistics) | ({
     action: 'register_table';
 } & LakekeeperWarehouseActionKindRegisterTable) | ({
+    action: 'register_view';
+} & LakekeeperWarehouseActionKindRegisterView) | ({
     action: 'manage_tags';
 } & LakekeeperWarehouseActionKindManageTags) | ({
     action: 'accept_moved_namespace';
@@ -3123,6 +3155,10 @@ export type LakekeeperWarehouseActionKindRegisterTable = {
     action: 'register_table';
 };
 
+export type LakekeeperWarehouseActionKindRegisterView = {
+    action: 'register_view';
+};
+
 export type LakekeeperWarehouseActionKindRename = {
     action: 'rename';
 };
@@ -3214,6 +3250,16 @@ export type LakekeeperWarehouseActionReadSubtreeGrants = {
  */
 export type LakekeeperWarehouseActionRegisterTable = {
     action: 'register_table';
+};
+
+/**
+ * Register a view from a view metadata file that is already in the warehouse's storage.
+ * Asked together with `CreateView` on the namespace. The file may be anywhere in the
+ * warehouse's storage, so it is a right on the warehouse. Separate from `RegisterTable`, so
+ * that an authorizer can allow one without the other.
+ */
+export type LakekeeperWarehouseActionRegisterView = {
+    action: 'register_view';
 };
 
 export type LakekeeperWarehouseActionRename = {
@@ -4510,8 +4556,7 @@ export type SearchTabular = {
 
 export type SearchTabularRequest = {
     /**
-     * Search string for fuzzy search.
-     * Length is truncated to 64 characters.
+     * Name, UUID, or storage path of a table or view. A name is cut to 64 characters.
      */
     search: string;
 };
@@ -4669,6 +4714,13 @@ export type ServerInfo = {
      * Returns null if the catalog has not been bootstrapped.
      */
     'server-id': string;
+    /**
+     * If true, the server creates no project other than the default project
+     * and refuses to delete the default project. Clients should hide project
+     * selection. Other projects that exist keep working and can be reached by
+     * their ID.
+     */
+    'single-project': boolean;
     /**
      * Deprecated alias of `lakekeeper-version`. Always equal to it; kept
      * for clients that read the plain `version` field. New clients should
@@ -5296,6 +5348,9 @@ export type TabularIdentOrUuid = {
     'warehouse-id': string;
 };
 
+/**
+ * A table, view or generic table, by id. Keys other than `type` and `id` are refused.
+ */
 export type TabularIdentUuid = ({
     type: 'table';
 } & TabularIdentUuidTable) | ({
@@ -5554,6 +5609,10 @@ export type TaskAttempt = {
     'execution-details'?: {
         [key: string]: unknown;
     } | null;
+    /**
+     * When this attempt last sent a heartbeat. Its start counts as one.
+     */
+    'last-heartbeat-at'?: string | null;
     /**
      * Message associated with this attempt
      */

@@ -8,11 +8,11 @@ import type { PinnedObject } from '@/composables/usePinnedObjects';
 import { ServerInfo as GenServerInfo } from '@/gen//management/types.gen';
 
 /**
- * `/info` as this console reads it. `single-project` (lakekeeper#2391) is
- * declared here until the generated client is regenerated from a spec that
- * carries it; older servers omit it, which reads as multi-project.
+ * `/info` as this console reads it. The spec requires `single-project`
+ * (lakekeeper#2391), but servers older than that omit it, which reads as
+ * multi-project — so it stays optional here.
  */
-export type ServerInfo = GenServerInfo & { 'single-project'?: boolean };
+export type ServerInfo = Omit<GenServerInfo, 'single-project'> & { 'single-project'?: boolean };
 
 // SQL Tab interface
 export interface SqlTab {

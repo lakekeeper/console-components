@@ -246,7 +246,7 @@ const icebergCatalogUrlSuffixed = (): string => {
  * @param serverInfo - The server information object
  * @returns true if the backend is OpenFGA, false otherwise
  */
-function isOpenFGABackend(serverInfo: ServerInfo): boolean {
+function isOpenFGABackend(serverInfo: Pick<ServerInfo, 'authz-backend'>): boolean {
   return serverInfo['authz-backend'] === 'openfga';
 }
 

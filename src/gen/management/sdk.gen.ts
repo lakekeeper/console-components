@@ -110,9 +110,7 @@ export const getEndpointStatistics = <ThrowOnError extends boolean = false>(opti
 });
 
 /**
- * List Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * List Grants
  *
  * Lists everything one principal holds across the project — "what does this
  * principal have here". Exactly one of `principalUser` or `principalRole` is
@@ -143,9 +141,7 @@ export const listGrants = <ThrowOnError extends boolean = false>(options?: Optio
 });
 
 /**
- * Get Available Privileges [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Get Available Privileges
  *
  * Lists the privileges that may be granted, per resource type. The vocabulary
  * belongs to the configured authorizer, so it differs between deployments and a
@@ -710,9 +706,7 @@ export const getProjectActions = <ThrowOnError extends boolean = false>(options?
 });
 
 /**
- * List Project Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * List Project Grants
  *
  * Lists the grants held on the project named by `x-project-id`, or the default
  * project. Grants on resources inside the project are not included — use those
@@ -730,9 +724,7 @@ export const listProjectGrants = <ThrowOnError extends boolean = false>(options?
 });
 
 /**
- * Apply Project Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Apply Project Grants
  *
  * Creates the grants in `writes` and removes those in `deletes`, atomically.
  * Idempotent. Success is `204` with no body: whether an entry was already in
@@ -749,9 +741,7 @@ export const applyProjectGrants = <ThrowOnError extends boolean = false>(options
 });
 
 /**
- * Get Grantable Privileges on a project [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Get Grantable Privileges on a project
  *
  * Every privilege this project publishes, each marked with whether the caller may
  * administer it here. Not filtered: a picker needs to show the ones it
@@ -1116,9 +1106,7 @@ export const getServerActions = <ThrowOnError extends boolean = false>(options?:
 });
 
 /**
- * List Server Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * List Server Grants
  *
  * Lists the grants held on the server itself. Server grants belong to no project,
  * so they are the one level the project-scoped listing does not report.
@@ -1134,9 +1122,7 @@ export const listServerGrants = <ThrowOnError extends boolean = false>(options?:
 });
 
 /**
- * Apply Server Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Apply Server Grants
  *
  * Creates the grants in `writes` and removes those in `deletes`, atomically.
  * Idempotent. Success is `204` with no body: whether an entry was already in
@@ -1157,9 +1143,7 @@ export const applyServerGrants = <ThrowOnError extends boolean = false>(options:
 });
 
 /**
- * Get Grantable Privileges on a server [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Get Grantable Privileges on a server
  *
  * Every privilege this server publishes, each marked with whether the caller may
  * administer it here. Not filtered: a picker needs to show the ones it
@@ -1282,9 +1266,7 @@ export const listTagAttachments = <ThrowOnError extends boolean = false>(options
 });
 
 /**
- * List Tag Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * List Tag Grants
  *
  * Lists the grants held on this tag definition — who may apply it, and who may
  * manage it. Distinct from the grants on the objects the tag is attached to.
@@ -1300,9 +1282,7 @@ export const listTagGrants = <ThrowOnError extends boolean = false>(options: Opt
 });
 
 /**
- * Apply Tag Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Apply Tag Grants
  *
  * Creates the grants in `writes` and removes those in `deletes`, atomically.
  * Idempotent. Success is `204` with no body: whether an entry was already in
@@ -1319,9 +1299,7 @@ export const applyTagGrants = <ThrowOnError extends boolean = false>(options: Op
 });
 
 /**
- * Get Grantable Privileges on a tag definition [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Get Grantable Privileges on a tag definition
  *
  * Every privilege this tag definition publishes, each marked with whether the caller may
  * administer it here. Not filtered: a picker needs to show the ones it
@@ -1615,9 +1593,7 @@ export const getGenericTableActions = <ThrowOnError extends boolean = false>(opt
 });
 
 /**
- * List Generic Table Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * List Generic Table Grants
  *
  * Lists the grants held directly on this generic table. Grants do not inherit.
  *
@@ -1632,9 +1608,7 @@ export const listGenericTableGrants = <ThrowOnError extends boolean = false>(opt
 });
 
 /**
- * Apply Generic Table Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Apply Generic Table Grants
  *
  * Creates the grants in `writes` and removes those in `deletes`, atomically.
  * Idempotent. Success is `204` with no body: whether an entry was already in
@@ -1651,9 +1625,7 @@ export const applyGenericTableGrants = <ThrowOnError extends boolean = false>(op
 });
 
 /**
- * Get Grantable Privileges on a generic table [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Get Grantable Privileges on a generic table
  *
  * Every privilege this generic table publishes, each marked with whether the caller may
  * administer it here. Not filtered: a picker needs to show the ones it
@@ -1733,9 +1705,7 @@ export const setGenericTableTag = <ThrowOnError extends boolean = false>(options
 });
 
 /**
- * List Warehouse Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * List Warehouse Grants
  *
  * Lists the grants held directly on this warehouse. Grants do not inherit: a
  * grant held by a role belongs to that role, and a grant on an ancestor belongs
@@ -1753,9 +1723,7 @@ export const listWarehouseGrants = <ThrowOnError extends boolean = false>(option
 });
 
 /**
- * Apply Warehouse Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Apply Warehouse Grants
  *
  * Creates the grants in `writes` and removes those in `deletes`, atomically.
  * Idempotent: granting twice creates one grant, revoking a grant that is not
@@ -1776,9 +1744,7 @@ export const applyWarehouseGrants = <ThrowOnError extends boolean = false>(optio
 });
 
 /**
- * Get Grantable Privileges on a warehouse [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Get Grantable Privileges on a warehouse
  *
  * Every privilege this warehouse publishes, each marked with whether the caller may
  * administer it here. Not filtered: a picker needs to show the ones it
@@ -1793,9 +1759,7 @@ export const getWarehouseGrantablePrivileges = <ThrowOnError extends boolean = f
 });
 
 /**
- * List Warehouse Subtree Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * List Warehouse Subtree Grants
  *
  * Lists the grants held on this warehouse, on every namespace in it, and on every
  * table, view and generic table in those. A subtree contains its root, so the
@@ -1814,9 +1778,7 @@ export const listWarehouseSubtreeGrants = <ThrowOnError extends boolean = false>
 });
 
 /**
- * Revoke Warehouse Subtree Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Revoke Warehouse Subtree Grants
  *
  * Removes the matching grants held anywhere under this warehouse, up to `limit` per
  * call, with the same loop and the same guarantees as the namespace-rooted revoke.
@@ -1870,9 +1832,7 @@ export const getNamespaceActions = <ThrowOnError extends boolean = false>(option
 });
 
 /**
- * List Namespace Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * List Namespace Grants
  *
  * Lists the grants held directly on this namespace. Grants do not inherit, in
  * either direction: a child namespace's grants are its own.
@@ -1888,9 +1848,7 @@ export const listNamespaceGrants = <ThrowOnError extends boolean = false>(option
 });
 
 /**
- * Apply Namespace Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Apply Namespace Grants
  *
  * Creates the grants in `writes` and removes those in `deletes`, atomically.
  * Idempotent. Success is `204` with no body: whether an entry was already in
@@ -1907,9 +1865,7 @@ export const applyNamespaceGrants = <ThrowOnError extends boolean = false>(optio
 });
 
 /**
- * Get Grantable Privileges on a namespace [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Get Grantable Privileges on a namespace
  *
  * Every privilege this namespace publishes, each marked with whether the caller may
  * administer it here. Not filtered: a picker needs to show the ones it
@@ -1924,9 +1880,7 @@ export const getNamespaceGrantablePrivileges = <ThrowOnError extends boolean = f
 });
 
 /**
- * List Namespace Subtree Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * List Namespace Subtree Grants
  *
  * Lists the grants held on this namespace, on every namespace beneath it, and on
  * every table, view and generic table inside those — the whole subtree in one
@@ -1968,9 +1922,7 @@ export const listNamespaceSubtreeGrants = <ThrowOnError extends boolean = false>
 });
 
 /**
- * Revoke Namespace Subtree Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Revoke Namespace Subtree Grants
  *
  * Removes the matching grants held anywhere under this namespace, up to `limit` per
  * call. A subtree contains its root, so this namespace's own grants go too; pass
@@ -2335,9 +2287,7 @@ export const setTableColumnTag = <ThrowOnError extends boolean = false>(options:
 });
 
 /**
- * List Table Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * List Table Grants
  *
  * Lists the grants held directly on this table. Grants do not inherit — a grant on
  * the containing namespace or warehouse belongs to that resource, not to the table.
@@ -2355,9 +2305,7 @@ export const listTableGrants = <ThrowOnError extends boolean = false>(options: O
 });
 
 /**
- * Apply Table Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Apply Table Grants
  *
  * Creates the grants in `writes` and removes those in `deletes`, atomically.
  * Idempotent. Success is `204` with no body: whether an entry was already in
@@ -2374,9 +2322,7 @@ export const applyTableGrants = <ThrowOnError extends boolean = false>(options: 
 });
 
 /**
- * Get Grantable Privileges on a table [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Get Grantable Privileges on a table
  *
  * Every privilege this table publishes, each marked with whether the caller may
  * administer it here. Not filtered: a picker needs to show the ones it
@@ -2591,9 +2537,7 @@ export const getViewActions = <ThrowOnError extends boolean = false>(options: Op
 });
 
 /**
- * List View Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * List View Grants
  *
  * Lists the grants held directly on this view. Grants do not inherit.
  *
@@ -2608,9 +2552,7 @@ export const listViewGrants = <ThrowOnError extends boolean = false>(options: Op
 });
 
 /**
- * Apply View Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Apply View Grants
  *
  * Creates the grants in `writes` and removes those in `deletes`, atomically.
  * Idempotent. Success is `204` with no body: whether an entry was already in
@@ -2627,9 +2569,7 @@ export const applyViewGrants = <ThrowOnError extends boolean = false>(options: O
 });
 
 /**
- * Get Grantable Privileges on a view [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Get Grantable Privileges on a view
  *
  * Every privilege this view publishes, each marked with whether the caller may
  * administer it here. Not filtered: a picker needs to show the ones it
