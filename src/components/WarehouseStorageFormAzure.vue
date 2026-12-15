@@ -352,11 +352,13 @@ onMounted(() => {
   }
 
   baseline = JSON.stringify(getData());
+  profileBaseline.value = JSON.stringify(getData()['storage-profile']);
 });
 
 // Dirty is measured against what was seeded, not against "has been typed in", so
 // editing a field and undoing it reports clean again.
 let baseline = '';
+const profileBaseline = ref('');
 watch(
   [profile, credential, layoutType, layoutTabular, layoutNamespace],
   () => {
@@ -408,5 +410,13 @@ const isComplete = computed(() => {
   return true;
 });
 
-defineExpose({ getData, isComplete });
+// The dialog saves a changed profile through a different endpoint than a changed
+// credential, so it asks which half moved.
+const profileChanged = computed(
+  () =>
+    !!profileBaseline.value &&
+    JSON.stringify(getData()['storage-profile']) !== profileBaseline.value,
+);
+
+defineExpose({ getData, isComplete, profileChanged });
 </script>

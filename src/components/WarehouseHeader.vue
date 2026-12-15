@@ -228,11 +228,16 @@ async function renameWarehouse(name: string) {
   }
 }
 
-async function updateCredentials(credentials: StorageCredential) {
+// null removes the credential: the warehouse then carries none.
+async function updateCredentials(credentials: StorageCredential | null) {
   processStatus.value = 'running';
   saveErrors.storage = '';
   try {
-    await functions.updateStorageCredential(props.warehouseId, credentials, true);
+    await functions.updateStorageCredential(
+      props.warehouseId,
+      credentials as StorageCredential,
+      true,
+    );
     // Reload before reporting success: the settings dialog re-seeds its panes from
     // `warehouse` when it sees 'success', and would otherwise re-read stale values.
     await reloadAfterSave();
@@ -245,9 +250,9 @@ async function updateCredentials(credentials: StorageCredential) {
 
 async function updateProfile(newProfile: {
   profile: StorageProfile;
-  // Omitted when the user changed only the profile: the endpoint then keeps the
-  // credential already stored, and sending an empty one would be rejected.
-  credentials?: StorageCredential;
+  // Always sent: the endpoint replaces the stored credential with this one, and
+  // null leaves the warehouse without one.
+  credentials: StorageCredential | null;
 }) {
   processStatus.value = 'running';
   saveErrors.storage = '';
