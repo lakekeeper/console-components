@@ -8,11 +8,11 @@
           v-model="profile.bucket"
           :hint="lockLocation ? lockedHint : `Bucket holding this warehouse's table data`"
           persistent-hint
-          label="Bucket *"
+          :label="readonly ? 'Bucket' : 'Bucket *'"
           placeholder="my-bucket"
           :readonly="lockLocation"
-          :error="!profile.bucket"
-          :rules="[rules.required]"></v-text-field>
+          :error="!readonly && !profile.bucket"
+          :rules="readonly ? [] : [rules.required]"></v-text-field>
       </v-col>
       <v-col cols="12" md="6">
         <v-text-field
@@ -39,17 +39,17 @@
           hint="Region the bucket lives in"
           persistent-hint
           :items="regions"
-          :label="regionRequired ? 'Region *' : 'Region'"
-          :error="regionRequired && !profile.region"
+          :label="regionRequired && !readonly ? 'Region *' : 'Region'"
+          :error="!readonly && regionRequired && !profile.region"
           placeholder="eu-central-1"
-          :rules="regionRequired ? [rules.required] : []"></v-combobox>
+          :rules="readonly ? [] : regionRequired ? [rules.required] : []"></v-combobox>
       </v-col>
       <v-col v-if="needsEndpoint" cols="12" md="6">
         <v-text-field
           density="compact"
           v-model="profile.endpoint"
-          :label="endpointRequired ? 'Endpoint *' : 'Endpoint'"
-          :error="endpointRequired && !profile.endpoint"
+          :label="endpointRequired && !readonly ? 'Endpoint *' : 'Endpoint'"
+          :error="!readonly && endpointRequired && !profile.endpoint"
           placeholder="https://minio.internal:9000"
           :hint="
             endpointRequired
@@ -57,113 +57,118 @@
               : 'Optional — only when the bucket is not reached at the default endpoint'
           "
           persistent-hint
-          :rules="endpointRequired ? [rules.required] : []"></v-text-field>
+          :rules="readonly ? [] : endpointRequired ? [rules.required] : []"></v-text-field>
       </v-col>
     </v-row>
 
     <!-- 3. How does Lakekeeper authenticate? Only the chosen mode's fields. -->
     <div class="text-subtitle-2 mt-6 mb-2">Authentication</div>
-    <v-btn-toggle
-      v-if="authModes.length > 1"
-      v-model="authMode"
-      mandatory
-      divided
-      variant="outlined"
-      density="comfortable"
-      class="mb-3">
-      <v-btn v-for="mode in authModes" :key="mode.value" :value="mode.value">
-        {{ mode.title }}
-      </v-btn>
-    </v-btn-toggle>
+    <div v-if="readonly" class="text-body-2 text-medium-emphasis mb-3">
+      {{ readonlyCredentialNote }}
+    </div>
+    <template v-else>
+      <v-btn-toggle
+        v-if="authModes.length > 1"
+        v-model="authMode"
+        mandatory
+        divided
+        variant="outlined"
+        density="comfortable"
+        class="mb-3">
+        <v-btn v-for="mode in authModes" :key="mode.value" :value="mode.value">
+          {{ mode.title }}
+        </v-btn>
+      </v-btn-toggle>
 
-    <template v-if="authMode === 'access-key' || authMode === 'aliyun-oss'">
-      <v-row dense class="mb-3">
-        <v-col cols="12" md="6">
-          <v-text-field
-            density="compact"
-            v-model="credential['access-key-id']"
-            hint="Static key Lakekeeper uses to reach the bucket"
-            persistent-hint
-            label="Access Key ID *"
-            autocomplete="username"
-            :error="!credential['access-key-id']"
-            :rules="[rules.required]"></v-text-field>
-        </v-col>
-        <v-col cols="12" md="6">
-          <v-text-field
-            density="compact"
-            v-model="credential['secret-access-key']"
-            hint="Stored encrypted; never returned by the API"
-            persistent-hint
-            label="Secret Access Key *"
-            autocomplete="current-password"
-            :error="!credential['secret-access-key']"
-            :type="showSecret ? 'text' : 'password'"
-            :append-inner-icon="showSecret ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
-            :rules="[rules.required]"
-            @click:append-inner="showSecret = !showSecret"></v-text-field>
-        </v-col>
-      </v-row>
+      <template v-if="authMode === 'access-key' || authMode === 'aliyun-oss'">
+        <v-row dense class="mb-3">
+          <v-col cols="12" md="6">
+            <v-text-field
+              density="compact"
+              v-model="credential['access-key-id']"
+              hint="Static key Lakekeeper uses to reach the bucket"
+              persistent-hint
+              :label="readonly ? 'Access Key ID' : 'Access Key ID *'"
+              autocomplete="username"
+              :error="!readonly && !credential['access-key-id']"
+              :rules="readonly ? [] : [rules.required]"></v-text-field>
+          </v-col>
+          <v-col cols="12" md="6">
+            <v-text-field
+              density="compact"
+              v-model="credential['secret-access-key']"
+              hint="Stored encrypted; never returned by the API"
+              persistent-hint
+              :label="readonly ? 'Secret Access Key' : 'Secret Access Key *'"
+              autocomplete="current-password"
+              :error="!readonly && !credential['secret-access-key']"
+              :type="showSecret ? 'text' : 'password'"
+              :append-inner-icon="showSecret ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
+              :rules="readonly ? [] : [rules.required]"
+              @click:append-inner="showSecret = !showSecret"></v-text-field>
+          </v-col>
+        </v-row>
+      </template>
+
+      <template v-else-if="authMode === 'cloudflare-r2'">
+        <v-row dense class="mb-3">
+          <v-col cols="12" md="6">
+            <v-text-field
+              density="compact"
+              v-model="credential['access-key-id']"
+              :label="readonly ? 'Access Key ID' : 'Access Key ID *'"
+              :error="!readonly && !credential['access-key-id']"
+              :rules="readonly ? [] : [rules.required]"></v-text-field>
+          </v-col>
+          <v-col cols="12" md="6">
+            <v-text-field
+              density="compact"
+              v-model="credential['secret-access-key']"
+              :label="readonly ? 'Secret Access Key' : 'Secret Access Key *'"
+              :error="!readonly && !credential['secret-access-key']"
+              :type="showSecret ? 'text' : 'password'"
+              :append-inner-icon="showSecret ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
+              :rules="readonly ? [] : [rules.required]"
+              @click:append-inner="showSecret = !showSecret"></v-text-field>
+          </v-col>
+          <v-col cols="12" md="6">
+            <v-text-field
+              density="compact"
+              v-model="credential.token"
+              hint="R2 API token with read/write on the bucket"
+              persistent-hint
+              :label="readonly ? 'Token' : 'Token *'"
+              :error="!readonly && !credential.token"
+              :type="showSecret ? 'text' : 'password'"
+              :rules="readonly ? [] : [rules.required]"></v-text-field>
+          </v-col>
+          <v-col cols="12" md="6">
+            <v-text-field
+              density="compact"
+              v-model="credential['account-id']"
+              hint="Cloudflare account that owns the bucket"
+              persistent-hint
+              :label="readonly ? 'Account ID' : 'Account ID *'"
+              :error="!readonly && !credential['account-id']"
+              :rules="readonly ? [] : [rules.required]"></v-text-field>
+          </v-col>
+        </v-row>
+      </template>
+
+      <v-alert
+        v-else-if="authMode === NO_CREDENTIAL"
+        type="info"
+        variant="tonal"
+        density="compact"
+        class="mb-2">
+        Lakekeeper stores no credential for this warehouse — for public buckets, or when access
+        comes from the assumed role below.
+      </v-alert>
+
+      <v-alert v-else type="info" variant="tonal" density="compact" class="mb-2">
+        Uses the IAM role attached to the Lakekeeper server. No credentials to enter.
+      </v-alert>
     </template>
-
-    <template v-else-if="authMode === 'cloudflare-r2'">
-      <v-row dense class="mb-3">
-        <v-col cols="12" md="6">
-          <v-text-field
-            density="compact"
-            v-model="credential['access-key-id']"
-            label="Access Key ID *"
-            :error="!credential['access-key-id']"
-            :rules="[rules.required]"></v-text-field>
-        </v-col>
-        <v-col cols="12" md="6">
-          <v-text-field
-            density="compact"
-            v-model="credential['secret-access-key']"
-            label="Secret Access Key *"
-            :error="!credential['secret-access-key']"
-            :type="showSecret ? 'text' : 'password'"
-            :append-inner-icon="showSecret ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
-            :rules="[rules.required]"
-            @click:append-inner="showSecret = !showSecret"></v-text-field>
-        </v-col>
-        <v-col cols="12" md="6">
-          <v-text-field
-            density="compact"
-            v-model="credential.token"
-            hint="R2 API token with read/write on the bucket"
-            persistent-hint
-            label="Token *"
-            :error="!credential.token"
-            :type="showSecret ? 'text' : 'password'"
-            :rules="[rules.required]"></v-text-field>
-        </v-col>
-        <v-col cols="12" md="6">
-          <v-text-field
-            density="compact"
-            v-model="credential['account-id']"
-            hint="Cloudflare account that owns the bucket"
-            persistent-hint
-            label="Account ID *"
-            :error="!credential['account-id']"
-            :rules="[rules.required]"></v-text-field>
-        </v-col>
-      </v-row>
-    </template>
-
-    <v-alert
-      v-else-if="authMode === NO_CREDENTIAL"
-      type="info"
-      variant="tonal"
-      density="compact"
-      class="mb-2">
-      Lakekeeper stores no credential for this warehouse — for public buckets, or when access comes
-      from the assumed role below.
-    </v-alert>
-
-    <v-alert v-else type="info" variant="tonal" density="compact" class="mb-2">
-      Uses the IAM role attached to the Lakekeeper server. No credentials to enter.
-    </v-alert>
 
     <v-text-field
       density="compact"
@@ -174,7 +179,7 @@
       hint="Optional — assume this role for storage access"></v-text-field>
     <v-text-field
       density="compact"
-      v-if="authMode !== 'cloudflare-r2' && authMode !== NO_CREDENTIAL"
+      v-if="!readonly && authMode !== 'cloudflare-r2' && authMode !== NO_CREDENTIAL"
       v-model="credential['external-id']"
       label="External ID"
       :type="showSecret ? 'text' : 'password'"
@@ -210,10 +215,10 @@
           v-model="profile['sts-role-arn']"
           hint="Role assumed when issuing vended credentials"
           persistent-hint
-          :label="stsArnRequired ? 'STS role ARN *' : 'STS role ARN'"
-          :error="stsArnRequired && !profile['sts-role-arn']"
+          :label="stsArnRequired && !readonly ? 'STS role ARN *' : 'STS role ARN'"
+          :error="!readonly && stsArnRequired && !profile['sts-role-arn']"
           placeholder="arn:aws:iam::123456789012:role/vending"
-          :rules="stsArnRequired ? [rules.required] : []"></v-text-field>
+          :rules="readonly ? [] : stsArnRequired ? [rules.required] : []"></v-text-field>
         <v-text-field
           density="compact"
           class="mt-3"
@@ -238,7 +243,7 @@
       </v-col>
     </v-row>
 
-    <div v-if="profile['sts-enabled']" class="mt-2">
+    <div v-if="profile['sts-enabled'] && !(readonly && !sessionTags.length)" class="mt-2">
       <div class="text-caption text-medium-emphasis mt-3 mb-1">
         Session tags — passed when assuming the STS role
       </div>
@@ -251,6 +256,7 @@
         </v-col>
         <v-col cols="2">
           <v-btn
+            v-if="!readonly"
             icon="mdi-delete-outline"
             variant="text"
             size="small"
@@ -259,6 +265,7 @@
         </v-col>
       </v-row>
       <v-btn
+        v-if="!readonly"
         prepend-icon="mdi-plus"
         variant="text"
         size="small"
@@ -456,7 +463,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useVisualStore } from '@/stores/visual';
-import { NO_CREDENTIAL } from '@/common/storageSave';
+import { credentialNote, NO_CREDENTIAL } from '@/common/storageSave';
 
 export type S3Flavor = 'aws' | 'cloudflare-r2' | 'aliyun-oss' | 's3-compat';
 
@@ -467,6 +474,9 @@ const props = defineProps<{
   // An existing warehouse cannot move: the backend rejects a profile update that
   // changes the location, so those fields are read-only instead of silently failing.
   lockLocation?: boolean;
+  // Shown, not edited: no required marks or errors, and the credential —
+  // never returned by the API — is summarised instead of offered as empty fields.
+  readonly?: boolean;
 }>();
 
 // The parent needs to know whether anything was edited — to gate "Update
@@ -664,6 +674,13 @@ const profileChanged = computed(() => {
   if (!profileBaseline.value) return false;
   return JSON.stringify(JSON.parse(dirtySnapshot())['storage-profile']) !== profileBaseline.value;
 });
+
+const readonlyCredentialNote = computed(() =>
+  credentialNote(
+    authMode.value,
+    authModes.value.find((m) => m.value === authMode.value)?.title ?? authMode.value,
+  ),
+);
 
 defineExpose({ getData, isComplete, profileChanged });
 

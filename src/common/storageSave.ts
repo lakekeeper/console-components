@@ -19,3 +19,12 @@ export function storageSaveRoute(
   if (!profileChanged) return { route: 'credential', credential };
   return { route: 'profile', profile: data['storage-profile'], credential };
 }
+
+// What a read-only storage form shows in place of the credential fields: the API
+// never returns a credential, so empty inputs would only invite typing one.
+export function credentialNote(mode: string, title: string): string {
+  if (mode === NO_CREDENTIAL) return 'No credential: Lakekeeper stores none for this warehouse.';
+  if (mode.endsWith('system-identity'))
+    return `${title}: Lakekeeper uses the identity configured on its server.`;
+  return `${title}: the credential is stored write-only and never shown.`;
+}
