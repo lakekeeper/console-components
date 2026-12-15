@@ -7,7 +7,10 @@
          line that names it, not in a tab's toolbar where they would read as
          acting on whatever that tab is showing. -->
     <div class="d-flex flex-wrap align-center mb-2" style="gap: 8px; flex: 0 0 auto">
+      <!-- On a single-project server there is no list to go back to and no
+           other project to be "active" against. -->
       <v-btn
+        v-if="!visual.isSingleProject"
         icon="mdi-arrow-left"
         size="small"
         variant="text"
@@ -15,7 +18,26 @@
         aria-label="Back to projects"></v-btn>
       <v-icon color="secondary">mdi-home-silo</v-icon>
       <span class="text-subtitle-1 font-weight-medium">{{ projectName || projectId }}</span>
-      <v-chip v-if="isActive" size="x-small" label color="primary" variant="flat">active</v-chip>
+      <v-chip
+        v-if="isActive && !visual.isSingleProject"
+        size="x-small"
+        label
+        color="primary"
+        variant="flat">
+        active
+      </v-chip>
+      <v-chip
+        v-if="visual.isSingleProject"
+        size="x-small"
+        label
+        variant="tonal"
+        prepend-icon="mdi-lock-outline">
+        single project
+        <v-tooltip activator="parent" location="bottom" max-width="320">
+          This server runs one project per instance. New projects cannot be created here; ask for a
+          separate Lakekeeper instance instead.
+        </v-tooltip>
+      </v-chip>
       <v-chip size="x-small" label variant="tonal" class="text-caption">
         {{ projectId }}
         <v-tooltip activator="parent" location="bottom">Project ID</v-tooltip>

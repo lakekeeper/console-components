@@ -39,7 +39,9 @@
           the table and view totals.
         </div>
 
-        <div v-if="projectsUnavailable" class="text-caption text-medium-emphasis mb-3">
+        <div
+          v-if="projectsUnavailable && !visual.isSingleProject"
+          class="text-caption text-medium-emphasis mb-3">
           <v-icon size="12" color="warning">mdi-alert-outline</v-icon>
           {{ projectsUnavailable }}
         </div>
@@ -218,7 +220,13 @@ const warehouseObjects = ref<Array<{ id: string; name: string; tables: number; v
   [],
 );
 
-const totals = computed(() => [
+// A single-project server always counts one project: the tile would only
+// restate the instance, so it is left out.
+const totals = computed(() =>
+  allTotals.value.filter((t) => !(visual.isSingleProject && t.to === 'projects')),
+);
+
+const allTotals = computed(() => [
   {
     label: 'projects',
     value: projects.value,

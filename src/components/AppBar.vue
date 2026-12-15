@@ -17,7 +17,12 @@
          there is room to show what they act on. -->
     <!-- Same gate as the user menu: with authentication disabled there is no
          principal, but there is still a project, and the bar still names it. -->
-    <v-menu v-if="showUserMenu && !projectsRefused" @update:model-value="onProjectMenu">
+    <!-- A single-project server has no project to name or switch to: the
+         project is the instance, and naming it on every page invites "why
+         can't I get my own?". -->
+    <v-menu
+      v-if="showUserMenu && !visual.isSingleProject && !projectsRefused"
+      @update:model-value="onProjectMenu">
       <template #activator="{ props: menuProps }">
         <v-btn
           v-bind="menuProps"
@@ -77,7 +82,7 @@
          single line of apology is worse than no control — it offers a choice
          that does not exist, and it offers it on every page. -->
     <v-chip
-      v-else-if="showUserMenu"
+      v-else-if="showUserMenu && !visual.isSingleProject"
       size="small"
       label
       variant="tonal"
