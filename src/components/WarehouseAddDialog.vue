@@ -384,9 +384,8 @@
                     variant="tonal"
                     density="compact"
                     class="mb-4">
-                    Credentials and profile are two separate endpoints, so each has its own button.
-                    The new profile must keep the same location — the region may only change if an
-                    endpoint is set.
+                    The credential is never shown, so a save needs it entered again. The new profile
+                    must keep the same location — the region may only change if an endpoint is set.
                   </v-alert>
 
                   <v-alert
