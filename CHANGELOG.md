@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.39.0](https://github.com/lakekeeper/console-components/compare/v0.38.0...v0.39.0) (2026-12-15)
+
+
+### Features
+
+* **ui:** hide project selection on single-project servers; the console works in the default project only ([2bb081f](https://github.com/lakekeeper/console-components/commit/2bb081f9a1f8e016a1b46b7f65c8d2e78c1dbb65))
+
 ## [0.38.0](https://github.com/lakekeeper/console-components/compare/v0.37.0...v0.38.0) (2026-12-11)
 
 

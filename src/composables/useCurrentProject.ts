@@ -21,7 +21,9 @@ export function useCurrentProject() {
   /**
    * Resolves and stores the current project, unless one is already selected —
    * a selection carried over from a previous session is the answer, and
-   * re-asking would only risk overwriting it.
+   * re-asking would only risk overwriting it. An id without a name is not a
+   * finished selection: on a single-project server the store pins the id
+   * before any project data is loaded, so the project is read here to name it.
    *
    * Refusal is an outcome, not a failure: a reader whose project is not the
    * one the request falls back to cannot be named, and the surfaces say "no
@@ -29,10 +31,11 @@ export function useCurrentProject() {
    * snackbars — the caller is already handling a refusal.
    */
   async function ensureProjectSelected(): Promise<boolean> {
-    if (visual.projectSelected['project-id']) return true;
+    const selectedId = visual.projectSelected['project-id'];
+    if (selectedId && visual.projectSelected['project-name']) return true;
     try {
       const project = await functions.getProject(
-        visual.getServerInfo()['default-project-id'] || '',
+        selectedId || visual.getServerInfo()['default-project-id'] || '',
         false,
       );
       if (!project?.['project-id']) return false;

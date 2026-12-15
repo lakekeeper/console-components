@@ -31,8 +31,9 @@
         class="mr-4"
         style="max-width: 300px"></v-text-field>
       <v-spacer></v-spacer>
+      <!-- A single-project server refuses new projects (ProjectCreationDisabled). -->
       <ProjectNameAddOrEditDialog
-        v-if="canCreateProject"
+        v-if="canCreateProject && !visual.isSingleProject"
         :id="''"
         :action-type="'add'"
         :name="''"
@@ -88,8 +89,10 @@
 
         <template #item.actions="{ item }">
           <div class="d-inline-flex ga-2 align-center" @click.stop>
+            <!-- On a single-project server the default project is the only
+                 one the console works in; the store pins the selection. -->
             <v-btn
-              v-if="item['project-id'] !== selectedProjectId"
+              v-if="item['project-id'] !== selectedProjectId && !visual.isSingleProject"
               size="small"
               variant="text"
               class="text-none"

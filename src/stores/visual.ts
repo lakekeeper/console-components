@@ -1,11 +1,18 @@
-import { ref, reactive } from 'vue';
+import { ref, reactive, computed, watch } from 'vue';
 // Utilities
 import { defineStore } from 'pinia';
 import { migrateLegacySqlTabs } from './legacyStorage';
 import { Project, SnackbarMsg } from '@/common/interfaces';
 import { Type } from '@/common/enums';
 import type { PinnedObject } from '@/composables/usePinnedObjects';
-import { ServerInfo } from '@/gen//management/types.gen';
+import { ServerInfo as GenServerInfo } from '@/gen//management/types.gen';
+
+/**
+ * `/info` as this console reads it. `single-project` (lakekeeper#2391) is
+ * declared here until the generated client is regenerated from a spec that
+ * carries it; older servers omit it, which reads as multi-project.
+ */
+export type ServerInfo = GenServerInfo & { 'single-project'?: boolean };
 
 // SQL Tab interface
 export interface SqlTab {
@@ -270,8 +277,10 @@ export const useVisualStore = defineStore(
     }
 
     function setServerInfo(serverInfoInput: ServerInfo) {
-      // Use the authz-backend from the server directly
-      Object.assign(serverInfo, serverInfoInput);
+      // Use the authz-backend from the server directly. `single-project` is
+      // optional and the store is persisted: a server switched back to
+      // multi-project may omit it, which must not leave a stale `true`.
+      Object.assign(serverInfo, { 'single-project': false }, serverInfoInput);
     }
 
     function setOfflineReason(reason: OfflineReason) {
@@ -285,6 +294,56 @@ export const useVisualStore = defineStore(
     function getServerInfo() {
       return serverInfo;
     }
+
+    /**
+     * The server runs one project per instance (`LAKEKEEPER__SINGLE_PROJECT`).
+     * Taken from each `/info` answer (see `setServerInfo`): the server can be
+     * switched back, and the UI then offers projects again.
+     */
+    const isSingleProject = computed(() => serverInfo['single-project'] === true);
+
+    // On a single-project server the default project is the only one the UI
+    // works in. Other projects can still exist (created before the switch),
+    // and a persisted selection or the list's first entry may name one of
+    // them. Pinning here, synchronously, catches every path that writes the
+    // selection, before any request carries the wrong `x-project-id`.
+    //
+    // Writers assign id and name one after the other (`Object.assign`), so
+    // the id is put back before the foreign name lands; `restoreName` puts the
+    // name back too, for the rest of that synchronous write only.
+    let restoreName: string | null = null;
+    watch(
+      [
+        isSingleProject,
+        () => serverInfo['default-project-id'],
+        () => projectSelected['project-id'],
+        () => projectList.length,
+      ],
+      () => {
+        const defaultId = serverInfo['default-project-id'];
+        if (!isSingleProject.value || !defaultId) return;
+        const name = projectList.find((p) => p['project-id'] === defaultId)?.['project-name'];
+        if (projectSelected['project-id'] !== defaultId) {
+          const pinnedName = name ?? '';
+          Object.assign(projectSelected, { 'project-id': defaultId, 'project-name': pinnedName });
+          restoreName = pinnedName;
+          queueMicrotask(() => (restoreName = null));
+        } else if (name && projectSelected['project-name'] !== name) {
+          if (restoreName !== null) restoreName = name;
+          projectSelected['project-name'] = name;
+        }
+      },
+      { flush: 'sync', immediate: true },
+    );
+    watch(
+      () => projectSelected['project-name'],
+      (written) => {
+        if (restoreName !== null && written !== restoreName) {
+          projectSelected['project-name'] = restoreName;
+        }
+      },
+      { flush: 'sync' },
+    );
 
     function setProjectSelected(p: Project) {
       Object.assign(projectSelected, p);
@@ -570,6 +629,7 @@ export const useVisualStore = defineStore(
       navBarSwitch,
       setServerInfo,
       getServerInfo,
+      isSingleProject,
       setSnackbarMsg,
       getSnackbarMsg,
       setProjectSelected,
