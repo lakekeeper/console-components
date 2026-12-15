@@ -215,7 +215,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, onMounted, ref } from 'vue';
+import { computed, inject, onMounted, ref, watch } from 'vue';
 import { useTheme } from 'vuetify';
 import { useVisualStore } from '../stores/visual';
 import { Project } from '../common/interfaces';
@@ -359,6 +359,16 @@ const logoSrc = computed(() => {
 const showUserMenu = computed(() => {
   return userStorage.isAuthenticated || !config.enabledAuthentication.value;
 });
+
+// A single-project server never opens the project menu, so the list that
+// would name the pinned project is never read; ask for the project itself.
+watch(
+  () => visual.isSingleProject,
+  (single) => {
+    if (single) void ensureProjectSelected();
+  },
+  { immediate: true },
+);
 
 onMounted(async () => {
   theme.change(themeText.value);

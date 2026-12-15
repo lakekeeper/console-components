@@ -45,8 +45,10 @@
 
       <v-spacer></v-spacer>
 
+      <!-- Not on a single-project server: the store pins the default project,
+           so activating another one would be undone at once. -->
       <v-btn
-        v-if="!isActive"
+        v-if="!isActive && !visual.isSingleProject"
         size="small"
         variant="tonal"
         class="text-none"
