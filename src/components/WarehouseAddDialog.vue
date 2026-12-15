@@ -384,9 +384,8 @@
                     variant="tonal"
                     density="compact"
                     class="mb-4">
-                    Credentials and profile are two separate endpoints, so each has its own button.
-                    The new profile must keep the same location — the region may only change if an
-                    endpoint is set.
+                    The credential is never shown, so a save needs it entered again. The new profile
+                    must keep the same location — the region may only change if an endpoint is set.
                   </v-alert>
 
                   <v-alert
@@ -604,26 +603,28 @@
               </span>
             </template>
           </v-tooltip>
-          <v-btn
-            size="small"
-            color="primary"
-            :variant="canUpdateStorage ? 'flat' : 'outlined'"
-            prepend-icon="mdi-key-change"
-            :disabled="!canUpdateStorage"
-            :loading="updating"
-            @click="submitCredentials">
-            Update credentials
-          </v-btn>
-          <v-btn
-            size="small"
-            color="primary"
-            :variant="canUpdateStorage ? 'flat' : 'outlined'"
-            prepend-icon="mdi-playlist-edit"
-            :disabled="!canUpdateStorage"
-            :loading="updating"
-            @click="submitProfile">
-            Update profile
-          </v-btn>
+          <!-- One save: it picks the endpoint from what changed. The tooltip names
+               what is missing, on a wrapper because a disabled button reports no
+               hover. -->
+          <v-tooltip
+            location="top"
+            :disabled="!saveStorageBlockedHint"
+            :text="saveStorageBlockedHint">
+            <template #activator="{ props: tip }">
+              <span v-bind="tip">
+                <v-btn
+                  size="small"
+                  color="primary"
+                  :variant="canUpdateStorage ? 'flat' : 'outlined'"
+                  prepend-icon="mdi-content-save-outline"
+                  :disabled="!canUpdateStorage"
+                  :loading="updating"
+                  @click="submitStorage">
+                  Save storage
+                </v-btn>
+              </span>
+            </template>
+          </v-tooltip>
         </template>
 
         <v-btn variant="text" @click="attemptClose">Close</v-btn>
@@ -680,9 +681,10 @@ import {
   TabularDeleteProfile,
   ValidateWarehouseResponse,
 } from '../gen/management/types.gen';
-import { Intent, ObjectType, Type } from '../common/enums';
+import { Intent, ObjectType } from '../common/enums';
 import { WarehousObject } from '@/common/interfaces';
 import { applyStorageProviderPreferences } from '../common/storageProviderOrder';
+import { NO_CREDENTIAL, storageSaveRoute } from '@/common/storageSave';
 import { useUserStore } from '../stores/user';
 import { useMenuBoundary } from '@/composables/useMenuBoundary';
 import { useWarehousePermissions } from '@/composables/useCatalogPermissions';
@@ -760,10 +762,10 @@ const emit = defineEmits<{
   (e: 'cancel'): void;
   (e: 'close'): void;
   (e: 'renameWarehouse', name: string): void;
-  (e: 'updateCredentials', credentials: StorageCredential): void;
+  (e: 'updateCredentials', credentials: StorageCredential | null): void;
   (
     e: 'updateProfile',
-    newProfile: { profile: StorageProfile; credentials?: StorageCredential },
+    newProfile: { profile: StorageProfile; credentials: StorageCredential | null },
   ): void;
   (
     e: 'updateCatalogSettings',
@@ -1265,7 +1267,17 @@ const catalogSettingsDirty = computed(
 const canSaveSettings = computed(
   () => catalogSettingsDirty.value && warehouseName.value.trim().length > 0 && !nameTaken.value,
 );
-const canUpdateStorage = computed(() => storageFormDirty.value && !updating.value);
+// Either route sends a credential, and the API never returns the stored one, so
+// a save needs a whole form — the same gate Verify uses.
+const canUpdateStorage = computed(
+  () => storageFormDirty.value && storageFormComplete.value && !updating.value,
+);
+const saveStorageBlockedHint = computed(() => {
+  if (!storageFormDirty.value || storageFormComplete.value) return '';
+  return storageProfileChanged.value
+    ? 'Saving a profile change sends the credential again, and the stored one is never shown — enter it, or pick "No credential" where the provider offers it.'
+    : 'Fill in every credential field to save the new credential.';
+});
 
 // A name typed while renaming was allowed must not ride along once it is not
 // (the warehouse became admin-managed, or the right was withdrawn): drop it, so
@@ -1316,7 +1328,11 @@ function emitCatalogSettings() {
 // ---------------------------------------------------------------------------
 // `isComplete` is a computed in each form; Vue unwraps exposed refs, so it
 // arrives here as a plain boolean.
-const storageFormRef = ref<{ getData?: () => WarehousObject; isComplete?: boolean } | null>(null);
+const storageFormRef = ref<{
+  getData?: () => WarehousObject;
+  isComplete?: boolean;
+  profileChanged?: boolean;
+} | null>(null);
 
 // The rail slot is 20x20, so this is the square mark rather than the wordmark. It
 // is ink-on-transparent, so it needs the light/dark pair the other themed logos
@@ -1480,6 +1496,9 @@ function credentialEntered(credential: Record<string, any> | undefined): boolean
 // it inside a computed tracks the form's reactive fields, so the gate follows
 // what has been typed. A form that does not report is taken at its word.
 const storageFormComplete = computed(() => storageFormRef.value?.isComplete ?? true);
+// A form that does not report is taken to have changed its profile, the route
+// that sends everything.
+const storageProfileChanged = computed(() => storageFormRef.value?.profileChanged ?? true);
 
 const verifyBlockedHint =
   'Fill in the storage provider form — including its credentials — to verify this configuration. Test access, in Settings, checks the credentials the warehouse already has.';
@@ -1653,35 +1672,18 @@ function handleReset() {
 }
 
 // --- Settings flow: one action per pane, each its own request ----------------
-function submitCredentials() {
+function submitStorage() {
   const data = currentStorageData();
-  if (!data) return;
-  const credential = data['storage-credential'] as StorageCredential;
-  // The API never returns credentials, so the fields start empty; sending that
-  // back would replace a working credential with nothing.
-  if (!credentialEntered(credential)) {
-    visual.setSnackbarMsg({
-      function: 'updateStorageCredential',
-      text: 'Enter the credential fields before updating credentials.',
-      ttl: 4000,
-      ts: Date.now(),
-      type: Type.WARNING,
-    });
-    return;
-  }
-  emit('updateCredentials', credential);
-}
-
-function submitProfile() {
-  const data = currentStorageData();
-  if (!data) return;
-  const credential = data['storage-credential'] as StorageCredential;
-  emit('updateProfile', {
-    profile: data['storage-profile'] as StorageProfile,
-    // Omitted rather than sent empty: the endpoint keeps the stored credential
-    // when none is supplied.
-    credentials: credentialEntered(credential) ? credential : undefined,
-  });
+  if (!data || !canUpdateStorage.value) return;
+  const save = storageSaveRoute(
+    data as {
+      'storage-profile': StorageProfile;
+      'storage-credential': StorageCredential | null;
+    },
+    storageProfileChanged.value,
+  );
+  if (save.route === 'credential') emit('updateCredentials', save.credential);
+  else emit('updateProfile', { profile: save.profile, credentials: save.credential });
 }
 
 const validationLoading = ref(false);
@@ -1698,6 +1700,9 @@ const validationError = ref<string | null>(null);
 // --- Seeding from an existing warehouse --------------------------------------
 function seedStorageFromWarehouse(wh: GetWarehouseResponse) {
   const credType = wh['storage-credential-type'];
+  // null is a warehouse without a credential; a server too old to send the field
+  // leaves it undefined, which says nothing.
+  const noCredential = credType === null;
   const profile = deepClone(wh['storage-profile']) as any;
   const type = profile.type;
 
@@ -1720,10 +1725,10 @@ function seedStorageFromWarehouse(wh: GetWarehouseResponse) {
       seed(warehouseObjectAliyun, 'aliyun-oss');
     } else if (profile.flavor === 's3-compat') {
       storageCredentialType.value = 'S3_COMPAT';
-      seed(warehouseObjectS3Compat, s3CredType ?? 'access-key');
+      seed(warehouseObjectS3Compat, noCredential ? NO_CREDENTIAL : (s3CredType ?? 'access-key'));
     } else {
       storageCredentialType.value = 'S3';
-      seed(warehouseObjectS3, s3CredType);
+      seed(warehouseObjectS3, noCredential ? NO_CREDENTIAL : s3CredType);
     }
   } else if (type === 'adls') {
     storageCredentialType.value = 'AZURE';
@@ -1741,7 +1746,11 @@ function seedStorageFromWarehouse(wh: GetWarehouseResponse) {
     storageCredentialType.value = 'STACKIT';
     seed(
       warehouseObjectStackit,
-      credType && credType.type === 'stackit' ? credType['credential-type'] : null,
+      noCredential
+        ? NO_CREDENTIAL
+        : credType && credType.type === 'stackit'
+          ? credType['credential-type']
+          : null,
     );
   } else if (type === 'gcs') {
     storageCredentialType.value = 'GCS';
