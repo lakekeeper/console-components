@@ -13,6 +13,7 @@ describe('DuckDB worker bootstrap', () => {
     });
 
     runInNewContext(createWorkerBootstrap('/duckdb/worker.js'), {
+      XMLHttpRequest: class {},
       console: workerConsole,
       importScripts,
     });
@@ -28,6 +29,7 @@ describe('DuckDB worker bootstrap', () => {
     const error = vi.fn();
     const workerConsole = { log, warn, error };
     runInNewContext(createWorkerBootstrap('/duckdb/worker.js'), {
+      XMLHttpRequest: class {},
       console: workerConsole,
       importScripts: () => {},
     });
@@ -48,10 +50,38 @@ describe('DuckDB worker bootstrap', () => {
     expect(error).toHaveBeenCalledExactlyOnceWith('query failed');
   });
 
+  it('restores quoted If-Match values once and leaves other headers alone', () => {
+    const setHeader = vi.fn();
+    class Request {
+      setRequestHeader(name: string, value: string) {
+        setHeader.call(this, name, value);
+      }
+    }
+    const xhr = new Request();
+    runInNewContext(createWorkerBootstrap('/duckdb/worker.js'), {
+      XMLHttpRequest: Request,
+      console,
+      importScripts: () => {
+        xhr.setRequestHeader('If-Match', encodeURI('"0x8DF%22"'));
+        xhr.setRequestHeader('if-match', '"already quoted"');
+        xhr.setRequestHeader('If-Match', '*');
+        xhr.setRequestHeader('Authorization', '%22unchanged%22');
+      },
+    });
+    expect(setHeader.mock.calls).toEqual([
+      ['If-Match', '"0x8DF%22"'],
+      ['if-match', '"already quoted"'],
+      ['If-Match', '*'],
+      ['Authorization', '%22unchanged%22'],
+    ]);
+    expect(setHeader.mock.contexts[0]).toBe(xhr);
+  });
+
   it('quotes the worker URL as a JavaScript string literal', () => {
     const workerUrl = '/duckdb/worker.js?value="quoted"\\path\n';
     const importScripts = vi.fn();
     runInNewContext(createWorkerBootstrap(workerUrl), {
+      XMLHttpRequest: class {},
       console: { log: vi.fn() },
       importScripts,
     });

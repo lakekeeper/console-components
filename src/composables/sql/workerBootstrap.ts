@@ -12,6 +12,17 @@ export function createWorkerBootstrap(workerUrl: string): string {
         log(...args);
       };
     }
+    // DuckDB-Wasm URL-encodes quoted ETags. Restore only encoded If-Match
+    // values in this worker until duckdb/duckdb-wasm#2297 ships.
+    {
+      const setHeader = XMLHttpRequest.prototype.setRequestHeader;
+      XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
+        if (name.toLowerCase() === 'if-match' && /^%22.*%22$/.test(value)) {
+          value = decodeURI(value);
+        }
+        return setHeader.call(this, name, value);
+      };
+    }
     importScripts(${JSON.stringify(workerUrl)});
   `;
 }
