@@ -14,7 +14,7 @@
  *
  * VERSION LOCK: the extension version MUST match the DuckDB core reported by the
  * pinned `@duckdb/duckdb-wasm`. Update EXTENSION_VERSIONS when bumping that dep,
- * or INSTALL will 404 / hit an ABI mismatch. Current pin: DuckDB 1.5.5 → v1.5.5.
+ * or INSTALL will 404 / hit an ABI mismatch. Current pin: DuckDB 2.0.0 → v2.0.0.
  * The community extension (azure_wasm) is published per core version too, so a
  * core bump also needs a matching community build to exist — check
  * https://community-extensions.duckdb.org/v<version>/wasm_eh/ before bumping.
@@ -40,8 +40,8 @@ const BASE_URL = 'https://extensions.duckdb.org';
 const COMMUNITY_BASE_URL = 'https://community-extensions.duckdb.org';
 
 // DuckDB extension repository coordinates. Keep in sync with @duckdb/duckdb-wasm.
-const EXTENSION_VERSIONS = ['v1.5.5'];
-const PLATFORMS = ['wasm_eh', 'wasm_mvp'];
+const EXTENSION_VERSIONS = ['v2.0.0'];
+const PLATFORMS = ['wasm_eh'];
 const EXTENSIONS = ['httpfs', 'iceberg', 'avro', 'parquet', 'json'];
 // Community extensions: separate repository, identical `/v<ver>/<platform>/` layout.
 // azure_wasm gives DuckDB-WASM an `abfss://` filesystem + `azure` secret type, which

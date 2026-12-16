@@ -4,7 +4,6 @@
  * not exported from the library.
  */
 import { createRequire } from 'node:module';
-import path from 'node:path';
 import type { Table } from 'apache-arrow';
 import { expect } from 'vitest';
 import { resultRows } from './arrowValue';
@@ -20,11 +19,12 @@ export interface TestDuckDB {
 
 export async function openTestDuckDB(): Promise<TestDuckDB> {
   const duckdb = require('@duckdb/duckdb-wasm/dist/duckdb-node-blocking.cjs');
-  const dist = path.dirname(require.resolve('@duckdb/duckdb-wasm/dist/duckdb-mvp.wasm'));
   const db = await duckdb.createDuckDB(
     {
-      mvp: { mainModule: path.join(dist, 'duckdb-mvp.wasm'), mainWorker: '' },
-      eh: { mainModule: path.join(dist, 'duckdb-eh.wasm'), mainWorker: '' },
+      base: {
+        mainModule: require.resolve('@duckdb/duckdb-wasm/dist/duckdb-base.wasm'),
+        mainWorker: '',
+      },
     },
     new duckdb.VoidLogger(),
     duckdb.NODE_RUNTIME,
