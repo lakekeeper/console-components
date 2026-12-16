@@ -129,6 +129,7 @@
 
 <script lang="ts" setup>
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
+import { compareByName } from '@/common/resourceOrdering';
 import { useRouter } from 'vue-router';
 import { useFunctions } from '../plugins/functions';
 import { Header, NamespaceResponse } from '../common/interfaces';
@@ -196,10 +197,9 @@ async function loadWarehouses() {
   if (warehouses.value.length) return;
   try {
     const res = await functions.listWarehouses(false);
-    warehouses.value = (res.warehouses ?? []).map((w: GetWarehouseResponse) => ({
-      id: w.id,
-      name: w.name,
-    }));
+    warehouses.value = (res.warehouses ?? [])
+      .map((w: GetWarehouseResponse) => ({ id: w.id, name: w.name }))
+      .sort(compareByName);
   } catch {
     // non-fatal: warehouse filter just stays empty
   }

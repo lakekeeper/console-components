@@ -211,10 +211,10 @@
 
 <script setup lang="ts">
 import { computed, ref, onMounted, watch, nextTick, onBeforeUnmount } from 'vue';
+import { compareByName } from '@/common/resourceOrdering';
 import * as d3 from 'd3';
 import {
   EndpointStatisticsResponse,
-  GetWarehouseResponse,
   WarehouseFilter,
   TimeWindowSelector,
 } from '../gen/management/types.gen';
@@ -349,9 +349,9 @@ async function loadWarehouses() {
   try {
     const resp = await functions.listWarehouses(false);
     const items: WarehouseOption[] = [{ label: 'All Warehouses', value: '__all__' }];
-    (resp.warehouses ?? []).forEach((wh: GetWarehouseResponse) => {
-      items.push({ label: wh.name, value: wh.id });
-    });
+    for (const { id, name } of [...(resp.warehouses ?? [])].sort(compareByName)) {
+      items.push({ label: name, value: id });
+    }
     warehouseOptions.value = items;
   } catch {
     // keep default "All" option

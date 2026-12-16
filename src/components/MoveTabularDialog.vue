@@ -146,6 +146,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { compareByName } from '@/common/resourceOrdering';
 import { useFunctions } from '@/plugins/functions';
 import { useMenuBoundary } from '@/composables/useMenuBoundary';
 import { useItemRights, type ItemTarget } from '@/composables/useItemRights';
@@ -268,7 +269,7 @@ async function fetchChildren(path: string[]): Promise<DestNode[]> {
     namespaces.push(...((res.namespaces ?? []) as string[][]));
     pageToken = res['next-page-token'] ?? undefined;
   } while (pageToken);
-  return namespaces.map((ns: string[]) => {
+  const nodes = namespaces.map((ns: string[]) => {
     const key = ns.join(SEP);
     return {
       key,
@@ -280,6 +281,7 @@ async function fetchChildren(path: string[]): Promise<DestNode[]> {
       loaded: false,
     } as DestNode;
   });
+  return nodes.sort(compareByName);
 }
 
 function findNode(nodes: DestNode[], key: string): DestNode | null {
