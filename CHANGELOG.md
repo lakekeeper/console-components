@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.39.1](https://github.com/lakekeeper/console-components/compare/v0.39.0...v0.39.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **sql:** show DECIMAL values and integer sums as numbers ([aaccbc4](https://github.com/lakekeeper/console-components/commit/aaccbc4de99b581a70dd64f0255ee01d4d28fcdf))
+* **sql:** show infinite dates, dates before year 1 and nanosecond times correctly ([aaccbc4](https://github.com/lakekeeper/console-components/commit/aaccbc4de99b581a70dd64f0255ee01d4d28fcdf))
+* **sql:** show INTERVAL, UNION, FLOAT and BLOB values as DuckDB writes them ([aaccbc4](https://github.com/lakekeeper/console-components/commit/aaccbc4de99b581a70dd64f0255ee01d4d28fcdf))
+* **sql:** show NaN and infinity as nan, inf and -inf ([aaccbc4](https://github.com/lakekeeper/console-components/commit/aaccbc4de99b581a70dd64f0255ee01d4d28fcdf))
+* **sql:** show the fields of an unnamed tuple such as (1, 2) as an array ([aaccbc4](https://github.com/lakekeeper/console-components/commit/aaccbc4de99b581a70dd64f0255ee01d4d28fcdf))
+* **sql:** show values inside lists, arrays, structs and maps as DuckDB writes them ([aaccbc4](https://github.com/lakekeeper/console-components/commit/aaccbc4de99b581a70dd64f0255ee01d4d28fcdf))
+* **ui:** the column profiler reads DECIMAL columns at the right scale and shows no mean for an all-NULL column ([aaccbc4](https://github.com/lakekeeper/console-components/commit/aaccbc4de99b581a70dd64f0255ee01d4d28fcdf))
+
 ## [0.39.0](https://github.com/lakekeeper/console-components/compare/v0.38.0...v0.39.0) (2026-12-15)
 
 
