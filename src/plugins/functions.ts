@@ -3133,6 +3133,46 @@ async function createGenericTable(
   }
 }
 
+/**
+ * Drops a generic table with the purge and force choices made in the dialog.
+ * Without `purgeRequested` the server deletes the files, so the caller always
+ * says what it wants.
+ */
+async function dropGenericTableWithOptions(
+  warehouseId: string,
+  namespacePath: string,
+  tableName: string,
+  options: { purgeRequested: boolean; force?: boolean },
+  notify?: boolean,
+): Promise<boolean> {
+  try {
+    init();
+    const client = gtClient.client;
+    const { error } = await gt.dropGenericTable({
+      client,
+      path: {
+        prefix: warehouseId,
+        namespace: normalizeNamespacePath(namespacePath),
+        table: tableName,
+      },
+      query: { purgeRequested: options.purgeRequested, force: options.force ?? false },
+    });
+    if (error) throw error;
+
+    if (notify) {
+      handleSuccess(
+        'dropGenericTable',
+        `Generic table '${tableName}' deleted successfully`,
+        notify,
+      );
+    }
+    return true;
+  } catch (error: any) {
+    handleError(error, 'dropGenericTable', notify);
+    throw error;
+  }
+}
+
 async function dropGenericTable(
   warehouseId: string,
   namespacePath: string,
@@ -7482,6 +7522,7 @@ export function useFunctions(config?: any) {
     loadGenericTableCredentials,
     createGenericTable,
     dropGenericTable,
+    dropGenericTableWithOptions,
     renameGenericTable,
     updateTableAssignmentsById,
     updateViewAssignmentsById,
