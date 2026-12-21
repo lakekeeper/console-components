@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { ActivateWarehouseData, ActivateWarehouseErrors, ActivateWarehouseResponses, AddRoleMembersData, AddRoleMembersErrors, AddRoleMembersResponses, ApplyGenericTableGrantsData, ApplyGenericTableGrantsErrors, ApplyGenericTableGrantsResponses, ApplyNamespaceGrantsData, ApplyNamespaceGrantsErrors, ApplyNamespaceGrantsResponses, ApplyProjectGrantsData, ApplyProjectGrantsErrors, ApplyProjectGrantsResponses, ApplyServerGrantsData, ApplyServerGrantsErrors, ApplyServerGrantsResponses, ApplyTableGrantsData, ApplyTableGrantsErrors, ApplyTableGrantsResponses, ApplyTagGrantsData, ApplyTagGrantsErrors, ApplyTagGrantsResponses, ApplyViewGrantsData, ApplyViewGrantsErrors, ApplyViewGrantsResponses, ApplyWarehouseGrantsData, ApplyWarehouseGrantsErrors, ApplyWarehouseGrantsResponses, BatchCheckActionsData, BatchCheckActionsErrors, BatchCheckActionsResponses, BootstrapData, BootstrapErrors, BootstrapResponses, CheckData, CheckResponses, ControlProjectTasksData, ControlProjectTasksErrors, ControlProjectTasksResponses, ControlTasksData, ControlTasksErrors, ControlTasksResponses, CreateProjectData, CreateProjectErrors, CreateProjectResponses, CreateRoleData, CreateRoleErrors, CreateRoleResponses, CreateTagDefinitionData, CreateTagDefinitionErrors, CreateTagDefinitionResponses, CreateUserData, CreateUserErrors, CreateUserResponses, CreateWarehouseData, CreateWarehouseErrors, CreateWarehouseResponses, DeactivateWarehouseData, DeactivateWarehouseErrors, DeactivateWarehouseResponses, DeleteGenericTableTagData, DeleteGenericTableTagErrors, DeleteGenericTableTagResponses, DeleteNamespaceTagData, DeleteNamespaceTagErrors, DeleteNamespaceTagResponses, DeleteProjectByIdDeprecatedData, DeleteProjectByIdDeprecatedErrors, DeleteProjectByIdDeprecatedResponses, DeleteProjectData, DeleteProjectErrors, DeleteProjectResponses, DeleteRoleData, DeleteRoleErrors, DeleteRoleResponses, DeleteTableColumnTagData, DeleteTableColumnTagErrors, DeleteTableColumnTagResponses, DeleteTableTagData, DeleteTableTagErrors, DeleteTableTagResponses, DeleteTagDefinitionData, DeleteTagDefinitionErrors, DeleteTagDefinitionResponses, DeleteUserData, DeleteUserErrors, DeleteUserResponses, DeleteViewTagData, DeleteViewTagErrors, DeleteViewTagResponses, DeleteWarehouseData, DeleteWarehouseErrors, DeleteWarehouseResponses, DeleteWarehouseTagData, DeleteWarehouseTagErrors, DeleteWarehouseTagResponses, GetAuthorizerGenericTableActionsData, GetAuthorizerGenericTableActionsResponses, GetAuthorizerNamespaceActionsData, GetAuthorizerNamespaceActionsResponses, GetAuthorizerProjectActionsData, GetAuthorizerProjectActionsResponses, GetAuthorizerRoleActionsData, GetAuthorizerRoleActionsResponses, GetAuthorizerServerActionsData, GetAuthorizerServerActionsResponses, GetAuthorizerTableActionsData, GetAuthorizerTableActionsResponses, GetAuthorizerViewActionsData, GetAuthorizerViewActionsResponses, GetAuthorizerWarehouseActionsData, GetAuthorizerWarehouseActionsResponses, GetEndpointStatisticsData, GetEndpointStatisticsErrors, GetEndpointStatisticsResponses, GetGenericTableActionsData, GetGenericTableActionsErrors, GetGenericTableActionsResponses, GetGenericTableAssignmentsByIdData, GetGenericTableAssignmentsByIdResponses, GetGenericTableGrantablePrivilegesData, GetGenericTableGrantablePrivilegesErrors, GetGenericTableGrantablePrivilegesResponses, GetGenericTableProtectionData, GetGenericTableProtectionErrors, GetGenericTableProtectionResponses, GetGrantablePrivilegesData, GetGrantablePrivilegesErrors, GetGrantablePrivilegesResponses, GetNamespaceAccessByIdData, GetNamespaceAccessByIdResponses, GetNamespaceActionsData, GetNamespaceActionsErrors, GetNamespaceActionsResponses, GetNamespaceAssignmentsByIdData, GetNamespaceAssignmentsByIdResponses, GetNamespaceByIdData, GetNamespaceByIdResponses, GetNamespaceGrantablePrivilegesData, GetNamespaceGrantablePrivilegesErrors, GetNamespaceGrantablePrivilegesResponses, GetNamespaceProtectionData, GetNamespaceProtectionErrors, GetNamespaceProtectionResponses, GetProjectAccessByIdData, GetProjectAccessByIdResponses, GetProjectAccessData, GetProjectAccessResponses, GetProjectActionsData, GetProjectActionsErrors, GetProjectActionsResponses, GetProjectAssignmentsByIdData, GetProjectAssignmentsByIdResponses, GetProjectAssignmentsData, GetProjectAssignmentsResponses, GetProjectByIdDeprecatedData, GetProjectByIdDeprecatedErrors, GetProjectByIdDeprecatedResponses, GetProjectData, GetProjectErrors, GetProjectGrantablePrivilegesData, GetProjectGrantablePrivilegesErrors, GetProjectGrantablePrivilegesResponses, GetProjectResponses, GetProjectTaskDetailsData, GetProjectTaskDetailsErrors, GetProjectTaskDetailsResponses, GetProjectTaskQueueConfigTaskLogCleanupData, GetProjectTaskQueueConfigTaskLogCleanupErrors, GetProjectTaskQueueConfigTaskLogCleanupResponses, GetRoleAccessByIdData, GetRoleAccessByIdResponses, GetRoleActionsData, GetRoleActionsErrors, GetRoleActionsResponses, GetRoleAssignmentsByIdData, GetRoleAssignmentsByIdResponses, GetRoleData, GetRoleErrors, GetRoleMetadataData, GetRoleMetadataErrors, GetRoleMetadataResponses, GetRoleResponses, GetServerAccessData, GetServerAccessResponses, GetServerActionsData, GetServerActionsErrors, GetServerActionsResponses, GetServerAssignmentsData, GetServerAssignmentsResponses, GetServerGrantablePrivilegesData, GetServerGrantablePrivilegesErrors, GetServerGrantablePrivilegesResponses, GetServerInfoData, GetServerInfoErrors, GetServerInfoResponses, GetTableAccessByIdData, GetTableAccessByIdResponses, GetTableActionsData, GetTableActionsErrors, GetTableActionsResponses, GetTableAssignmentsByIdData, GetTableAssignmentsByIdResponses, GetTableGrantablePrivilegesData, GetTableGrantablePrivilegesErrors, GetTableGrantablePrivilegesResponses, GetTableProtectionData, GetTableProtectionErrors, GetTableProtectionResponses, GetTagActionsData, GetTagActionsErrors, GetTagActionsResponses, GetTagAssignmentsByIdData, GetTagAssignmentsByIdResponses, GetTagDefinitionData, GetTagDefinitionErrors, GetTagDefinitionResponses, GetTagGrantablePrivilegesData, GetTagGrantablePrivilegesErrors, GetTagGrantablePrivilegesResponses, GetTaskDetailsData, GetTaskDetailsErrors, GetTaskDetailsResponses, GetTaskQueueConfigSoftDeletionData, GetTaskQueueConfigSoftDeletionErrors, GetTaskQueueConfigSoftDeletionResponses, GetTaskQueueConfigTabularPurgeData, GetTaskQueueConfigTabularPurgeErrors, GetTaskQueueConfigTabularPurgeResponses, GetUserActionsData, GetUserActionsErrors, GetUserActionsResponses, GetUserData, GetUserErrors, GetUserResponses, GetViewAccessByIdData, GetViewAccessByIdResponses, GetViewActionsData, GetViewActionsErrors, GetViewActionsResponses, GetViewAssignmentsByIdData, GetViewAssignmentsByIdResponses, GetViewGrantablePrivilegesData, GetViewGrantablePrivilegesErrors, GetViewGrantablePrivilegesResponses, GetViewProtectionData, GetViewProtectionErrors, GetViewProtectionResponses, GetWarehouseAccessByIdData, GetWarehouseAccessByIdResponses, GetWarehouseActionsData, GetWarehouseActionsErrors, GetWarehouseActionsResponses, GetWarehouseAssignmentsByIdData, GetWarehouseAssignmentsByIdResponses, GetWarehouseByIdData, GetWarehouseByIdResponses, GetWarehouseData, GetWarehouseErrors, GetWarehouseGrantablePrivilegesData, GetWarehouseGrantablePrivilegesErrors, GetWarehouseGrantablePrivilegesResponses, GetWarehouseResponses, GetWarehouseStatisticsData, GetWarehouseStatisticsErrors, GetWarehouseStatisticsResponses, ListColumnTagsData, ListColumnTagsErrors, ListColumnTagsResponses, ListDeletedTabularsData, ListDeletedTabularsErrors, ListDeletedTabularsResponses, ListGenericTableGrantsData, ListGenericTableGrantsErrors, ListGenericTableGrantsResponses, ListGenericTableTagsData, ListGenericTableTagsErrors, ListGenericTableTagsResponses, ListGrantsData, ListGrantsErrors, ListGrantsResponses, ListNamespaceGrantsData, ListNamespaceGrantsErrors, ListNamespaceGrantsResponses, ListNamespaceSubtreeGrantsData, ListNamespaceSubtreeGrantsErrors, ListNamespaceSubtreeGrantsResponses, ListNamespaceTagsData, ListNamespaceTagsErrors, ListNamespaceTagsResponses, ListProjectGrantsData, ListProjectGrantsErrors, ListProjectGrantsResponses, ListProjectsData, ListProjectsErrors, ListProjectsResponses, ListProjectTasksData, ListProjectTasksErrors, ListProjectTasksResponses, ListRoleMemberOfData, ListRoleMemberOfErrors, ListRoleMemberOfResponses, ListRoleMembersData, ListRoleMembersErrors, ListRoleMembersResponses, ListRolesData, ListRolesErrors, ListRolesResponses, ListRoleTransitiveMemberOfData, ListRoleTransitiveMemberOfErrors, ListRoleTransitiveMemberOfResponses, ListRoleTransitiveMembersData, ListRoleTransitiveMembersErrors, ListRoleTransitiveMembersResponses, ListServerGrantsData, ListServerGrantsErrors, ListServerGrantsResponses, ListTableColumnTagsData, ListTableColumnTagsErrors, ListTableColumnTagsResponses, ListTableGrantsData, ListTableGrantsErrors, ListTableGrantsResponses, ListTableTagsData, ListTableTagsErrors, ListTableTagsResponses, ListTagAttachmentsData, ListTagAttachmentsErrors, ListTagAttachmentsResponses, ListTagDefinitionsData, ListTagDefinitionsErrors, ListTagDefinitionsResponses, ListTagGrantsData, ListTagGrantsErrors, ListTagGrantsResponses, ListTasksData, ListTasksErrors, ListTasksResponses, ListUserData, ListUserErrors, ListUserResponses, ListUserRolesData, ListUserRolesErrors, ListUserRolesResponses, ListUserTransitiveRolesData, ListUserTransitiveRolesErrors, ListUserTransitiveRolesResponses, ListViewGrantsData, ListViewGrantsErrors, ListViewGrantsResponses, ListViewTagsData, ListViewTagsErrors, ListViewTagsResponses, ListWarehouseGrantsData, ListWarehouseGrantsErrors, ListWarehouseGrantsResponses, ListWarehousesData, ListWarehousesErrors, ListWarehousesResponses, ListWarehouseSubtreeGrantsData, ListWarehouseSubtreeGrantsErrors, ListWarehouseSubtreeGrantsResponses, ListWarehouseTagsData, ListWarehouseTagsErrors, ListWarehouseTagsResponses, MoveNamespaceData, MoveNamespaceErrors, MoveNamespaceResponses, RemoveRoleMemberData, RemoveRoleMemberErrors, RemoveRoleMemberResponses, RenameProjectByIdDeprecatedData, RenameProjectByIdDeprecatedErrors, RenameProjectByIdDeprecatedResponses, RenameProjectData, RenameProjectErrors, RenameProjectResponses, RenameWarehouseData, RenameWarehouseErrors, RenameWarehouseResponses, RevokeNamespaceSubtreeGrantsData, RevokeNamespaceSubtreeGrantsErrors, RevokeNamespaceSubtreeGrantsResponses, RevokeWarehouseSubtreeGrantsData, RevokeWarehouseSubtreeGrantsErrors, RevokeWarehouseSubtreeGrantsResponses, SearchRoleData, SearchRoleErrors, SearchRoleResponses, SearchTabularData, SearchTabularErrors, SearchTabularResponses, SearchUserData, SearchUserErrors, SearchUserResponses, SetGenericTableProtectionData, SetGenericTableProtectionErrors, SetGenericTableProtectionResponses, SetGenericTableTagData, SetGenericTableTagErrors, SetGenericTableTagResponses, SetMaintenanceModeData, SetMaintenanceModeErrors, SetMaintenanceModeResponses, SetNamespaceManagedAccessData, SetNamespaceManagedAccessResponses, SetNamespaceProtectionData, SetNamespaceProtectionErrors, SetNamespaceProtectionResponses, SetNamespaceTagData, SetNamespaceTagErrors, SetNamespaceTagResponses, SetProjectTaskQueueConfigTaskLogCleanupData, SetProjectTaskQueueConfigTaskLogCleanupErrors, SetProjectTaskQueueConfigTaskLogCleanupResponses, SetTableColumnTagData, SetTableColumnTagErrors, SetTableColumnTagResponses, SetTableProtectionData, SetTableProtectionErrors, SetTableProtectionResponses, SetTableTagData, SetTableTagErrors, SetTableTagResponses, SetTaskQueueConfigSoftDeletionData, SetTaskQueueConfigSoftDeletionErrors, SetTaskQueueConfigSoftDeletionResponses, SetTaskQueueConfigTabularPurgeData, SetTaskQueueConfigTabularPurgeErrors, SetTaskQueueConfigTabularPurgeResponses, SetViewProtectionData, SetViewProtectionErrors, SetViewProtectionResponses, SetViewTagData, SetViewTagErrors, SetViewTagResponses, SetWarehouseManagedAccessData, SetWarehouseManagedAccessResponses, SetWarehouseManagedByData, SetWarehouseManagedByErrors, SetWarehouseManagedByResponses, SetWarehouseProtectionData, SetWarehouseProtectionErrors, SetWarehouseProtectionResponses, SetWarehouseTagData, SetWarehouseTagErrors, SetWarehouseTagResponses, UndropTabularsData, UndropTabularsErrors, UndropTabularsResponses, UpdateGenericTableAssignmentsByIdData, UpdateGenericTableAssignmentsByIdResponses, UpdateNamespaceAssignmentsByIdData, UpdateNamespaceAssignmentsByIdResponses, UpdateProjectAssignmentsByIdData, UpdateProjectAssignmentsByIdResponses, UpdateProjectAssignmentsData, UpdateProjectAssignmentsResponses, UpdateRoleAssignmentsByIdData, UpdateRoleAssignmentsByIdResponses, UpdateRoleData, UpdateRoleErrors, UpdateRoleResponses, UpdateRoleSourceSystemData, UpdateRoleSourceSystemErrors, UpdateRoleSourceSystemResponses, UpdateServerAssignmentsData, UpdateServerAssignmentsResponses, UpdateStorageCredentialData, UpdateStorageCredentialErrors, UpdateStorageCredentialResponses, UpdateStorageProfileData, UpdateStorageProfileErrors, UpdateStorageProfileResponses, UpdateTableAssignmentsByIdData, UpdateTableAssignmentsByIdResponses, UpdateTagAssignmentsByIdData, UpdateTagAssignmentsByIdResponses, UpdateTagDefinitionData, UpdateTagDefinitionErrors, UpdateTagDefinitionResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses, UpdateViewAssignmentsByIdData, UpdateViewAssignmentsByIdResponses, UpdateWarehouseAssignmentsByIdData, UpdateWarehouseAssignmentsByIdResponses, UpdateWarehouseDeleteProfileData, UpdateWarehouseDeleteProfileErrors, UpdateWarehouseDeleteProfileResponses, UpdateWarehouseFormatVersionPolicyData, UpdateWarehouseFormatVersionPolicyErrors, UpdateWarehouseFormatVersionPolicyResponses, ValidateStorageAccessData, ValidateStorageAccessErrors, ValidateStorageAccessResponses, ValidateStorageCredentialData, ValidateStorageCredentialErrors, ValidateStorageCredentialResponses, ValidateStorageProfileData, ValidateStorageProfileErrors, ValidateStorageProfileResponses, ValidateWarehouseData, ValidateWarehouseErrors, ValidateWarehouseResponses, WhoamiData, WhoamiErrors, WhoamiResponses } from './types.gen';
+import type { ActivateWarehouseData, ActivateWarehouseErrors, ActivateWarehouseResponses, AddRoleMembersData, AddRoleMembersErrors, AddRoleMembersResponses, ApplyGenericTableGrantsData, ApplyGenericTableGrantsErrors, ApplyGenericTableGrantsResponses, ApplyNamespaceGrantsData, ApplyNamespaceGrantsErrors, ApplyNamespaceGrantsResponses, ApplyProjectGrantsData, ApplyProjectGrantsErrors, ApplyProjectGrantsResponses, ApplyServerGrantsData, ApplyServerGrantsErrors, ApplyServerGrantsResponses, ApplyTableGrantsData, ApplyTableGrantsErrors, ApplyTableGrantsResponses, ApplyTagGrantsData, ApplyTagGrantsErrors, ApplyTagGrantsResponses, ApplyViewGrantsData, ApplyViewGrantsErrors, ApplyViewGrantsResponses, ApplyWarehouseGrantsData, ApplyWarehouseGrantsErrors, ApplyWarehouseGrantsResponses, BatchCheckActionsData, BatchCheckActionsErrors, BatchCheckActionsResponses, BootstrapData, BootstrapErrors, BootstrapResponses, CheckData, CheckResponses, ControlProjectTasksData, ControlProjectTasksErrors, ControlProjectTasksResponses, ControlTasksData, ControlTasksErrors, ControlTasksResponses, CreateProjectData, CreateProjectErrors, CreateProjectResponses, CreateRoleData, CreateRoleErrors, CreateRoleResponses, CreateTagDefinitionData, CreateTagDefinitionErrors, CreateTagDefinitionResponses, CreateUserData, CreateUserErrors, CreateUserResponses, CreateWarehouseData, CreateWarehouseErrors, CreateWarehouseResponses, DeactivateWarehouseData, DeactivateWarehouseErrors, DeactivateWarehouseResponses, DeleteGenericTableTagData, DeleteGenericTableTagErrors, DeleteGenericTableTagResponses, DeleteNamespaceTagData, DeleteNamespaceTagErrors, DeleteNamespaceTagResponses, DeleteProjectByIdDeprecatedData, DeleteProjectByIdDeprecatedErrors, DeleteProjectByIdDeprecatedResponses, DeleteProjectData, DeleteProjectErrors, DeleteProjectResponses, DeleteRoleData, DeleteRoleErrors, DeleteRoleResponses, DeleteTableColumnTagData, DeleteTableColumnTagErrors, DeleteTableColumnTagResponses, DeleteTableTagData, DeleteTableTagErrors, DeleteTableTagResponses, DeleteTagDefinitionData, DeleteTagDefinitionErrors, DeleteTagDefinitionResponses, DeleteUserData, DeleteUserErrors, DeleteUserResponses, DeleteViewTagData, DeleteViewTagErrors, DeleteViewTagResponses, DeleteWarehouseData, DeleteWarehouseErrors, DeleteWarehouseResponses, DeleteWarehouseTagData, DeleteWarehouseTagErrors, DeleteWarehouseTagResponses, GetAuthorizerGenericTableActionsData, GetAuthorizerGenericTableActionsResponses, GetAuthorizerNamespaceActionsData, GetAuthorizerNamespaceActionsResponses, GetAuthorizerProjectActionsData, GetAuthorizerProjectActionsResponses, GetAuthorizerRoleActionsData, GetAuthorizerRoleActionsResponses, GetAuthorizerServerActionsData, GetAuthorizerServerActionsResponses, GetAuthorizerTableActionsData, GetAuthorizerTableActionsResponses, GetAuthorizerViewActionsData, GetAuthorizerViewActionsResponses, GetAuthorizerWarehouseActionsData, GetAuthorizerWarehouseActionsResponses, GetEndpointStatisticsData, GetEndpointStatisticsErrors, GetEndpointStatisticsResponses, GetGenericTableActionsData, GetGenericTableActionsErrors, GetGenericTableActionsResponses, GetGenericTableAssignmentsByIdData, GetGenericTableAssignmentsByIdResponses, GetGenericTableGrantablePrivilegesData, GetGenericTableGrantablePrivilegesErrors, GetGenericTableGrantablePrivilegesResponses, GetGenericTableProtectionData, GetGenericTableProtectionErrors, GetGenericTableProtectionResponses, GetGrantablePrivilegesData, GetGrantablePrivilegesErrors, GetGrantablePrivilegesResponses, GetNamespaceAccessByIdData, GetNamespaceAccessByIdResponses, GetNamespaceActionsData, GetNamespaceActionsErrors, GetNamespaceActionsResponses, GetNamespaceAssignmentsByIdData, GetNamespaceAssignmentsByIdResponses, GetNamespaceByIdData, GetNamespaceByIdResponses, GetNamespaceGrantablePrivilegesData, GetNamespaceGrantablePrivilegesErrors, GetNamespaceGrantablePrivilegesResponses, GetNamespaceProtectionData, GetNamespaceProtectionErrors, GetNamespaceProtectionResponses, GetProjectAccessByIdData, GetProjectAccessByIdResponses, GetProjectAccessData, GetProjectAccessResponses, GetProjectActionsData, GetProjectActionsErrors, GetProjectActionsResponses, GetProjectAssignmentsByIdData, GetProjectAssignmentsByIdResponses, GetProjectAssignmentsData, GetProjectAssignmentsResponses, GetProjectByIdDeprecatedData, GetProjectByIdDeprecatedErrors, GetProjectByIdDeprecatedResponses, GetProjectData, GetProjectErrors, GetProjectGrantablePrivilegesData, GetProjectGrantablePrivilegesErrors, GetProjectGrantablePrivilegesResponses, GetProjectResponses, GetProjectTaskDetailsData, GetProjectTaskDetailsErrors, GetProjectTaskDetailsResponses, GetProjectTaskQueueConfigTaskLogCleanupData, GetProjectTaskQueueConfigTaskLogCleanupErrors, GetProjectTaskQueueConfigTaskLogCleanupResponses, GetRoleAccessByIdData, GetRoleAccessByIdResponses, GetRoleActionsData, GetRoleActionsErrors, GetRoleActionsResponses, GetRoleAssignmentsByIdData, GetRoleAssignmentsByIdResponses, GetRoleData, GetRoleErrors, GetRoleMetadataData, GetRoleMetadataErrors, GetRoleMetadataResponses, GetRoleResponses, GetServerAccessData, GetServerAccessResponses, GetServerActionsData, GetServerActionsErrors, GetServerActionsResponses, GetServerAssignmentsData, GetServerAssignmentsResponses, GetServerGrantablePrivilegesData, GetServerGrantablePrivilegesErrors, GetServerGrantablePrivilegesResponses, GetServerInfoData, GetServerInfoErrors, GetServerInfoResponses, GetTableAccessByIdData, GetTableAccessByIdResponses, GetTableActionsData, GetTableActionsErrors, GetTableActionsResponses, GetTableAssignmentsByIdData, GetTableAssignmentsByIdResponses, GetTableGrantablePrivilegesData, GetTableGrantablePrivilegesErrors, GetTableGrantablePrivilegesResponses, GetTableHealthData, GetTableHealthErrors, GetTableHealthResponses, GetTableProtectionData, GetTableProtectionErrors, GetTableProtectionResponses, GetTagActionsData, GetTagActionsErrors, GetTagActionsResponses, GetTagAssignmentsByIdData, GetTagAssignmentsByIdResponses, GetTagDefinitionData, GetTagDefinitionErrors, GetTagDefinitionResponses, GetTagGrantablePrivilegesData, GetTagGrantablePrivilegesErrors, GetTagGrantablePrivilegesResponses, GetTaskDetailsData, GetTaskDetailsErrors, GetTaskDetailsResponses, GetTaskQueueConfigSoftDeletionData, GetTaskQueueConfigSoftDeletionErrors, GetTaskQueueConfigSoftDeletionResponses, GetTaskQueueConfigTableHealthData, GetTaskQueueConfigTableHealthErrors, GetTaskQueueConfigTableHealthResponses, GetTaskQueueConfigTabularPurgeData, GetTaskQueueConfigTabularPurgeErrors, GetTaskQueueConfigTabularPurgeResponses, GetUserActionsData, GetUserActionsErrors, GetUserActionsResponses, GetUserData, GetUserErrors, GetUserResponses, GetViewAccessByIdData, GetViewAccessByIdResponses, GetViewActionsData, GetViewActionsErrors, GetViewActionsResponses, GetViewAssignmentsByIdData, GetViewAssignmentsByIdResponses, GetViewGrantablePrivilegesData, GetViewGrantablePrivilegesErrors, GetViewGrantablePrivilegesResponses, GetViewProtectionData, GetViewProtectionErrors, GetViewProtectionResponses, GetWarehouseAccessByIdData, GetWarehouseAccessByIdResponses, GetWarehouseActionsData, GetWarehouseActionsErrors, GetWarehouseActionsResponses, GetWarehouseAssignmentsByIdData, GetWarehouseAssignmentsByIdResponses, GetWarehouseByIdData, GetWarehouseByIdResponses, GetWarehouseData, GetWarehouseErrors, GetWarehouseGrantablePrivilegesData, GetWarehouseGrantablePrivilegesErrors, GetWarehouseGrantablePrivilegesResponses, GetWarehouseHealthTotalsData, GetWarehouseHealthTotalsErrors, GetWarehouseHealthTotalsResponses, GetWarehouseResponses, GetWarehouseStatisticsData, GetWarehouseStatisticsErrors, GetWarehouseStatisticsResponses, ListColumnTagsData, ListColumnTagsErrors, ListColumnTagsResponses, ListDeletedTabularsData, ListDeletedTabularsErrors, ListDeletedTabularsResponses, ListGenericTableGrantsData, ListGenericTableGrantsErrors, ListGenericTableGrantsResponses, ListGenericTableTagsData, ListGenericTableTagsErrors, ListGenericTableTagsResponses, ListGrantsData, ListGrantsErrors, ListGrantsResponses, ListNamespaceGrantsData, ListNamespaceGrantsErrors, ListNamespaceGrantsResponses, ListNamespaceSubtreeGrantsData, ListNamespaceSubtreeGrantsErrors, ListNamespaceSubtreeGrantsResponses, ListNamespaceTagsData, ListNamespaceTagsErrors, ListNamespaceTagsResponses, ListProjectGrantsData, ListProjectGrantsErrors, ListProjectGrantsResponses, ListProjectsData, ListProjectsErrors, ListProjectsResponses, ListProjectTasksData, ListProjectTasksErrors, ListProjectTasksResponses, ListRoleMemberOfData, ListRoleMemberOfErrors, ListRoleMemberOfResponses, ListRoleMembersData, ListRoleMembersErrors, ListRoleMembersResponses, ListRolesData, ListRolesErrors, ListRolesResponses, ListRoleTransitiveMemberOfData, ListRoleTransitiveMemberOfErrors, ListRoleTransitiveMemberOfResponses, ListRoleTransitiveMembersData, ListRoleTransitiveMembersErrors, ListRoleTransitiveMembersResponses, ListServerGrantsData, ListServerGrantsErrors, ListServerGrantsResponses, ListTableColumnTagsData, ListTableColumnTagsErrors, ListTableColumnTagsResponses, ListTableGrantsData, ListTableGrantsErrors, ListTableGrantsResponses, ListTableHealthData, ListTableHealthErrors, ListTableHealthResponses, ListTableTagsData, ListTableTagsErrors, ListTableTagsResponses, ListTagAttachmentsData, ListTagAttachmentsErrors, ListTagAttachmentsResponses, ListTagDefinitionsData, ListTagDefinitionsErrors, ListTagDefinitionsResponses, ListTagGrantsData, ListTagGrantsErrors, ListTagGrantsResponses, ListTasksData, ListTasksErrors, ListTasksResponses, ListUserData, ListUserErrors, ListUserResponses, ListUserRolesData, ListUserRolesErrors, ListUserRolesResponses, ListUserTransitiveRolesData, ListUserTransitiveRolesErrors, ListUserTransitiveRolesResponses, ListViewGrantsData, ListViewGrantsErrors, ListViewGrantsResponses, ListViewTagsData, ListViewTagsErrors, ListViewTagsResponses, ListWarehouseGrantsData, ListWarehouseGrantsErrors, ListWarehouseGrantsResponses, ListWarehousesData, ListWarehousesErrors, ListWarehousesResponses, ListWarehouseSubtreeGrantsData, ListWarehouseSubtreeGrantsErrors, ListWarehouseSubtreeGrantsResponses, ListWarehouseTagsData, ListWarehouseTagsErrors, ListWarehouseTagsResponses, MoveNamespaceData, MoveNamespaceErrors, MoveNamespaceResponses, RemoveRoleMemberData, RemoveRoleMemberErrors, RemoveRoleMemberResponses, RenameProjectByIdDeprecatedData, RenameProjectByIdDeprecatedErrors, RenameProjectByIdDeprecatedResponses, RenameProjectData, RenameProjectErrors, RenameProjectResponses, RenameWarehouseData, RenameWarehouseErrors, RenameWarehouseResponses, RevokeNamespaceSubtreeGrantsData, RevokeNamespaceSubtreeGrantsErrors, RevokeNamespaceSubtreeGrantsResponses, RevokeWarehouseSubtreeGrantsData, RevokeWarehouseSubtreeGrantsErrors, RevokeWarehouseSubtreeGrantsResponses, ScheduleTaskTableHealthData, ScheduleTaskTableHealthErrors, ScheduleTaskTableHealthResponses, SearchRoleData, SearchRoleErrors, SearchRoleResponses, SearchTabularData, SearchTabularErrors, SearchTabularResponses, SearchUserData, SearchUserErrors, SearchUserResponses, SetGenericTableProtectionData, SetGenericTableProtectionErrors, SetGenericTableProtectionResponses, SetGenericTableTagData, SetGenericTableTagErrors, SetGenericTableTagResponses, SetMaintenanceModeData, SetMaintenanceModeErrors, SetMaintenanceModeResponses, SetNamespaceManagedAccessData, SetNamespaceManagedAccessResponses, SetNamespaceProtectionData, SetNamespaceProtectionErrors, SetNamespaceProtectionResponses, SetNamespaceTagData, SetNamespaceTagErrors, SetNamespaceTagResponses, SetProjectTaskQueueConfigTaskLogCleanupData, SetProjectTaskQueueConfigTaskLogCleanupErrors, SetProjectTaskQueueConfigTaskLogCleanupResponses, SetTableColumnTagData, SetTableColumnTagErrors, SetTableColumnTagResponses, SetTableProtectionData, SetTableProtectionErrors, SetTableProtectionResponses, SetTableTagData, SetTableTagErrors, SetTableTagResponses, SetTaskQueueConfigSoftDeletionData, SetTaskQueueConfigSoftDeletionErrors, SetTaskQueueConfigSoftDeletionResponses, SetTaskQueueConfigTableHealthData, SetTaskQueueConfigTableHealthErrors, SetTaskQueueConfigTableHealthResponses, SetTaskQueueConfigTabularPurgeData, SetTaskQueueConfigTabularPurgeErrors, SetTaskQueueConfigTabularPurgeResponses, SetViewProtectionData, SetViewProtectionErrors, SetViewProtectionResponses, SetViewTagData, SetViewTagErrors, SetViewTagResponses, SetWarehouseManagedAccessData, SetWarehouseManagedAccessResponses, SetWarehouseManagedByData, SetWarehouseManagedByErrors, SetWarehouseManagedByResponses, SetWarehouseProtectionData, SetWarehouseProtectionErrors, SetWarehouseProtectionResponses, SetWarehouseTagData, SetWarehouseTagErrors, SetWarehouseTagResponses, UndropTabularsData, UndropTabularsErrors, UndropTabularsResponses, UpdateGenericTableAssignmentsByIdData, UpdateGenericTableAssignmentsByIdResponses, UpdateNamespaceAssignmentsByIdData, UpdateNamespaceAssignmentsByIdResponses, UpdateProjectAssignmentsByIdData, UpdateProjectAssignmentsByIdResponses, UpdateProjectAssignmentsData, UpdateProjectAssignmentsResponses, UpdateRoleAssignmentsByIdData, UpdateRoleAssignmentsByIdResponses, UpdateRoleData, UpdateRoleErrors, UpdateRoleResponses, UpdateRoleSourceSystemData, UpdateRoleSourceSystemErrors, UpdateRoleSourceSystemResponses, UpdateServerAssignmentsData, UpdateServerAssignmentsResponses, UpdateStorageCredentialData, UpdateStorageCredentialErrors, UpdateStorageCredentialResponses, UpdateStorageProfileData, UpdateStorageProfileErrors, UpdateStorageProfileResponses, UpdateTableAssignmentsByIdData, UpdateTableAssignmentsByIdResponses, UpdateTagAssignmentsByIdData, UpdateTagAssignmentsByIdResponses, UpdateTagDefinitionData, UpdateTagDefinitionErrors, UpdateTagDefinitionResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses, UpdateViewAssignmentsByIdData, UpdateViewAssignmentsByIdResponses, UpdateWarehouseAssignmentsByIdData, UpdateWarehouseAssignmentsByIdResponses, UpdateWarehouseDeleteProfileData, UpdateWarehouseDeleteProfileErrors, UpdateWarehouseDeleteProfileResponses, UpdateWarehouseFormatVersionPolicyData, UpdateWarehouseFormatVersionPolicyErrors, UpdateWarehouseFormatVersionPolicyResponses, ValidateStorageAccessData, ValidateStorageAccessErrors, ValidateStorageAccessResponses, ValidateStorageCredentialData, ValidateStorageCredentialErrors, ValidateStorageCredentialResponses, ValidateStorageProfileData, ValidateStorageProfileErrors, ValidateStorageProfileResponses, ValidateWarehouseData, ValidateWarehouseErrors, ValidateWarehouseResponses, WhoamiData, WhoamiErrors, WhoamiResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -30,8 +30,22 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
  * - Mixing different resource types in a single batch
  * - Optional error-on-not-found behavior (default: treat missing resources as denied)
  *
+ * Some actions name a namespace in a path: the destination of a table, view or
+ * generic-table move, and the `source` of `accept_moved_namespace` and
+ * `accept_moved_tabular`. A namespace move's destination is the new path of the moved
+ * namespace; for it, the parent of that path is looked up, and a destination at the
+ * warehouse root names no namespace. When the namespace that a path names does not
+ * exist, the check answers `false`. With `error-on-not-found`, the whole batch fails with
+ * 404, as it does for a missing object of a check. When the namespace exists but the
+ * caller may not see it, the check answers `false`, with or without `error-on-not-found`.
+ * So without `error-on-not-found`, a check does not tell the caller whether a namespace
+ * it may not see exists. Whether the namespace may be seen is decided for the caller, not
+ * for the identity the check is for: the caller needs no right to inspect that identity's
+ * permissions on the namespace, and the answer does not depend on whether that identity
+ * may see the namespace.
+ *
  * Each check in the request can optionally override the identity being checked.
- * If no identity is specified, the current user's identity is used.
+ * If no identity is specified, the caller's identity is used.
  */
 export const batchCheckActions = <ThrowOnError extends boolean = false>(options: Options<BatchCheckActionsData, ThrowOnError>): RequestResult<BatchCheckActionsResponses, BatchCheckActionsErrors, ThrowOnError> => (options.client ?? client).post<BatchCheckActionsResponses, BatchCheckActionsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -110,9 +124,7 @@ export const getEndpointStatistics = <ThrowOnError extends boolean = false>(opti
 });
 
 /**
- * List Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * List Grants
  *
  * Lists everything one principal holds across the project — "what does this
  * principal have here". Exactly one of `principalUser` or `principalRole` is
@@ -143,9 +155,7 @@ export const listGrants = <ThrowOnError extends boolean = false>(options?: Optio
 });
 
 /**
- * Get Available Privileges [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Get Available Privileges
  *
  * Lists the privileges that may be granted, per resource type. The vocabulary
  * belongs to the configured authorizer, so it differs between deployments and a
@@ -710,9 +720,7 @@ export const getProjectActions = <ThrowOnError extends boolean = false>(options?
 });
 
 /**
- * List Project Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * List Project Grants
  *
  * Lists the grants held on the project named by `x-project-id`, or the default
  * project. Grants on resources inside the project are not included — use those
@@ -730,9 +738,7 @@ export const listProjectGrants = <ThrowOnError extends boolean = false>(options?
 });
 
 /**
- * Apply Project Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Apply Project Grants
  *
  * Creates the grants in `writes` and removes those in `deletes`, atomically.
  * Idempotent. Success is `204` with no body: whether an entry was already in
@@ -749,9 +755,7 @@ export const applyProjectGrants = <ThrowOnError extends boolean = false>(options
 });
 
 /**
- * Get Grantable Privileges on a project [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Get Grantable Privileges on a project
  *
  * Every privilege this project publishes, each marked with whether the caller may
  * administer it here. Not filtered: a picker needs to show the ones it
@@ -816,7 +820,12 @@ export const getProjectTaskDetails = <ThrowOnError extends boolean = false>(opti
 /**
  * Control a set of Project-level tasks by their IDs (e.g., cancel, request stop, run now)
  *
- * Accepts at most 100 task IDs in one request.
+ * Accepts at most 100 task IDs in one request. A `run-at` that would move a task to a later
+ * time in the future fails with `400 TaskCannotBeMovedLater` if the task's queue has no
+ * schedule endpoint or is not known to this server, and otherwise with
+ * `400 ScheduledForTooFarInFuture` if the time is more than 365 days in the future. With
+ * either error, no task of the request moves. If several tasks are refused, the error names
+ * the first of them in `task-ids`.
  */
 export const controlProjectTasks = <ThrowOnError extends boolean = false>(options: Options<ControlProjectTasksData, ThrowOnError>): RequestResult<ControlProjectTasksResponses, ControlProjectTasksErrors, ThrowOnError> => (options.client ?? client).post<ControlProjectTasksResponses, ControlProjectTasksErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -1116,9 +1125,7 @@ export const getServerActions = <ThrowOnError extends boolean = false>(options?:
 });
 
 /**
- * List Server Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * List Server Grants
  *
  * Lists the grants held on the server itself. Server grants belong to no project,
  * so they are the one level the project-scoped listing does not report.
@@ -1134,9 +1141,7 @@ export const listServerGrants = <ThrowOnError extends boolean = false>(options?:
 });
 
 /**
- * Apply Server Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Apply Server Grants
  *
  * Creates the grants in `writes` and removes those in `deletes`, atomically.
  * Idempotent. Success is `204` with no body: whether an entry was already in
@@ -1157,9 +1162,7 @@ export const applyServerGrants = <ThrowOnError extends boolean = false>(options:
 });
 
 /**
- * Get Grantable Privileges on a server [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Get Grantable Privileges on a server
  *
  * Every privilege this server publishes, each marked with whether the caller may
  * administer it here. Not filtered: a picker needs to show the ones it
@@ -1282,9 +1285,7 @@ export const listTagAttachments = <ThrowOnError extends boolean = false>(options
 });
 
 /**
- * List Tag Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * List Tag Grants
  *
  * Lists the grants held on this tag definition — who may apply it, and who may
  * manage it. Distinct from the grants on the objects the tag is attached to.
@@ -1300,9 +1301,7 @@ export const listTagGrants = <ThrowOnError extends boolean = false>(options: Opt
 });
 
 /**
- * Apply Tag Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Apply Tag Grants
  *
  * Creates the grants in `writes` and removes those in `deletes`, atomically.
  * Idempotent. Success is `204` with no body: whether an entry was already in
@@ -1319,9 +1318,7 @@ export const applyTagGrants = <ThrowOnError extends boolean = false>(options: Op
 });
 
 /**
- * Get Grantable Privileges on a tag definition [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Get Grantable Privileges on a tag definition
  *
  * Every privilege this tag definition publishes, each marked with whether the caller may
  * administer it here. Not filtered: a picker needs to show the ones it
@@ -1615,9 +1612,7 @@ export const getGenericTableActions = <ThrowOnError extends boolean = false>(opt
 });
 
 /**
- * List Generic Table Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * List Generic Table Grants
  *
  * Lists the grants held directly on this generic table. Grants do not inherit.
  *
@@ -1632,9 +1627,7 @@ export const listGenericTableGrants = <ThrowOnError extends boolean = false>(opt
 });
 
 /**
- * Apply Generic Table Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Apply Generic Table Grants
  *
  * Creates the grants in `writes` and removes those in `deletes`, atomically.
  * Idempotent. Success is `204` with no body: whether an entry was already in
@@ -1651,9 +1644,7 @@ export const applyGenericTableGrants = <ThrowOnError extends boolean = false>(op
 });
 
 /**
- * Get Grantable Privileges on a generic table [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Get Grantable Privileges on a generic table
  *
  * Every privilege this generic table publishes, each marked with whether the caller may
  * administer it here. Not filtered: a picker needs to show the ones it
@@ -1733,9 +1724,7 @@ export const setGenericTableTag = <ThrowOnError extends boolean = false>(options
 });
 
 /**
- * List Warehouse Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * List Warehouse Grants
  *
  * Lists the grants held directly on this warehouse. Grants do not inherit: a
  * grant held by a role belongs to that role, and a grant on an ancestor belongs
@@ -1753,9 +1742,7 @@ export const listWarehouseGrants = <ThrowOnError extends boolean = false>(option
 });
 
 /**
- * Apply Warehouse Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Apply Warehouse Grants
  *
  * Creates the grants in `writes` and removes those in `deletes`, atomically.
  * Idempotent: granting twice creates one grant, revoking a grant that is not
@@ -1776,9 +1763,7 @@ export const applyWarehouseGrants = <ThrowOnError extends boolean = false>(optio
 });
 
 /**
- * Get Grantable Privileges on a warehouse [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Get Grantable Privileges on a warehouse
  *
  * Every privilege this warehouse publishes, each marked with whether the caller may
  * administer it here. Not filtered: a picker needs to show the ones it
@@ -1793,9 +1778,7 @@ export const getWarehouseGrantablePrivileges = <ThrowOnError extends boolean = f
 });
 
 /**
- * List Warehouse Subtree Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * List Warehouse Subtree Grants
  *
  * Lists the grants held on this warehouse, on every namespace in it, and on every
  * table, view and generic table in those. A subtree contains its root, so the
@@ -1814,9 +1797,7 @@ export const listWarehouseSubtreeGrants = <ThrowOnError extends boolean = false>
 });
 
 /**
- * Revoke Warehouse Subtree Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Revoke Warehouse Subtree Grants
  *
  * Removes the matching grants held anywhere under this warehouse, up to `limit` per
  * call, with the same loop and the same guarantees as the namespace-rooted revoke.
@@ -1870,9 +1851,7 @@ export const getNamespaceActions = <ThrowOnError extends boolean = false>(option
 });
 
 /**
- * List Namespace Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * List Namespace Grants
  *
  * Lists the grants held directly on this namespace. Grants do not inherit, in
  * either direction: a child namespace's grants are its own.
@@ -1888,9 +1867,7 @@ export const listNamespaceGrants = <ThrowOnError extends boolean = false>(option
 });
 
 /**
- * Apply Namespace Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Apply Namespace Grants
  *
  * Creates the grants in `writes` and removes those in `deletes`, atomically.
  * Idempotent. Success is `204` with no body: whether an entry was already in
@@ -1907,9 +1884,7 @@ export const applyNamespaceGrants = <ThrowOnError extends boolean = false>(optio
 });
 
 /**
- * Get Grantable Privileges on a namespace [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Get Grantable Privileges on a namespace
  *
  * Every privilege this namespace publishes, each marked with whether the caller may
  * administer it here. Not filtered: a picker needs to show the ones it
@@ -1924,9 +1899,7 @@ export const getNamespaceGrantablePrivileges = <ThrowOnError extends boolean = f
 });
 
 /**
- * List Namespace Subtree Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * List Namespace Subtree Grants
  *
  * Lists the grants held on this namespace, on every namespace beneath it, and on
  * every table, view and generic table inside those — the whole subtree in one
@@ -1968,9 +1941,7 @@ export const listNamespaceSubtreeGrants = <ThrowOnError extends boolean = false>
 });
 
 /**
- * Revoke Namespace Subtree Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Revoke Namespace Subtree Grants
  *
  * Removes the matching grants held anywhere under this namespace, up to `limit` per
  * call. A subtree contains its root, so this namespace's own grants go too; pass
@@ -2040,6 +2011,15 @@ export const revokeNamespaceSubtreeGrants = <ThrowOnError extends boolean = fals
  *
  * A destination equal to the namespace's current path is a no-op and returns 200, so a
  * retried request cannot fail with a spurious conflict.
+ *
+ * If another namespace of the same name replaces the destination parent, or the parent's
+ * name changes only in upper and lower case, while the move is checked, the move fails
+ * with 409 `DestinationNamespaceChanged` and the namespace stays where it was. If another
+ * request moves or renames the namespace while the move is checked, the move fails with
+ * 409 `NamespacePathChanged` and the namespace stays where that request put it. Both can
+ * be retried. If that request moved the namespace to exactly this destination, this move
+ * changes nothing and returns 200. Either conflict can also happen when such a change was
+ * made shortly before this request and the server does not see it yet.
  */
 export const moveNamespace = <ThrowOnError extends boolean = false>(options: Options<MoveNamespaceData, ThrowOnError>): RequestResult<MoveNamespaceResponses, MoveNamespaceErrors, ThrowOnError> => (options.client ?? client).post<MoveNamespaceResponses, MoveNamespaceErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -2273,6 +2253,34 @@ export const validateStorageProfile = <ThrowOnError extends boolean = false>(opt
 });
 
 /**
+ * List Table Health
+ *
+ * Returns the health of the measured Iceberg tables in the warehouse: measurements, highest
+ * finding severity and number of findings. Tables that were never measured are not in the
+ * list. A table that cannot be measured has no severity and ranks last among the tables with
+ * `warning`. Requires `list_table_health` on the warehouse. Without `list_everything` on the
+ * warehouse, the list has only the tables with `get_health`.
+ */
+export const listTableHealth = <ThrowOnError extends boolean = false>(options: Options<ListTableHealthData, ThrowOnError>): RequestResult<ListTableHealthResponses, ListTableHealthErrors, ThrowOnError> => (options.client ?? client).get<ListTableHealthResponses, ListTableHealthErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/management/v1/warehouse/{warehouse_id}/table-health',
+    ...options
+});
+
+/**
+ * Get Warehouse Health Totals
+ *
+ * Returns the measurements of all Iceberg tables in the warehouse, summed, including
+ * soft-deleted tables, the number of tables without a value, and the measurement versions in
+ * use. Requires `get_table_health_totals` and `list_everything` on the warehouse.
+ */
+export const getWarehouseHealthTotals = <ThrowOnError extends boolean = false>(options: Options<GetWarehouseHealthTotalsData, ThrowOnError>): RequestResult<GetWarehouseHealthTotalsResponses, GetWarehouseHealthTotalsErrors, ThrowOnError> => (options.client ?? client).get<GetWarehouseHealthTotalsResponses, GetWarehouseHealthTotalsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/management/v1/warehouse/{warehouse_id}/table-health/totals',
+    ...options
+});
+
+/**
  * Get allowed actions for a table
  */
 export const getTableActions = <ThrowOnError extends boolean = false>(options: Options<GetTableActionsData, ThrowOnError>): RequestResult<GetTableActionsResponses, GetTableActionsErrors, ThrowOnError> => (options.client ?? client).get<GetTableActionsResponses, GetTableActionsErrors, ThrowOnError>({
@@ -2335,9 +2343,7 @@ export const setTableColumnTag = <ThrowOnError extends boolean = false>(options:
 });
 
 /**
- * List Table Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * List Table Grants
  *
  * Lists the grants held directly on this table. Grants do not inherit — a grant on
  * the containing namespace or warehouse belongs to that resource, not to the table.
@@ -2355,9 +2361,7 @@ export const listTableGrants = <ThrowOnError extends boolean = false>(options: O
 });
 
 /**
- * Apply Table Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Apply Table Grants
  *
  * Creates the grants in `writes` and removes those in `deletes`, atomically.
  * Idempotent. Success is `204` with no body: whether an entry was already in
@@ -2374,9 +2378,7 @@ export const applyTableGrants = <ThrowOnError extends boolean = false>(options: 
 });
 
 /**
- * Get Grantable Privileges on a table [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Get Grantable Privileges on a table
  *
  * Every privilege this table publishes, each marked with whether the caller may
  * administer it here. Not filtered: a picker needs to show the ones it
@@ -2387,6 +2389,19 @@ export const applyTableGrants = <ThrowOnError extends boolean = false>(options: 
 export const getTableGrantablePrivileges = <ThrowOnError extends boolean = false>(options: Options<GetTableGrantablePrivilegesData, ThrowOnError>): RequestResult<GetTableGrantablePrivilegesResponses, GetTableGrantablePrivilegesErrors, ThrowOnError> => (options.client ?? client).get<GetTableGrantablePrivilegesResponses, GetTableGrantablePrivilegesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/management/v1/warehouse/{warehouse_id}/table/{table_id}/grants/grantable-privileges',
+    ...options
+});
+
+/**
+ * Get Table Health
+ *
+ * Returns the measurements and findings of a table. A table without a result yet has the
+ * status `not-measured`. The table's `table_health` task is included if the current user may
+ * see the table's tasks. Requires `get_health` on the table.
+ */
+export const getTableHealth = <ThrowOnError extends boolean = false>(options: Options<GetTableHealthData, ThrowOnError>): RequestResult<GetTableHealthResponses, GetTableHealthErrors, ThrowOnError> => (options.client ?? client).get<GetTableHealthResponses, GetTableHealthErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/management/v1/warehouse/{warehouse_id}/table/{table_id}/health',
     ...options
 });
 
@@ -2523,6 +2538,56 @@ export const setTaskQueueConfigSoftDeletion = <ThrowOnError extends boolean = fa
  *
  * These configurations are global per warehouse and shared across all instances of this kind of task.
  */
+export const getTaskQueueConfigTableHealth = <ThrowOnError extends boolean = false>(options: Options<GetTaskQueueConfigTableHealthData, ThrowOnError>): RequestResult<GetTaskQueueConfigTableHealthResponses, GetTaskQueueConfigTableHealthErrors, ThrowOnError> => (options.client ?? client).get<GetTaskQueueConfigTableHealthResponses, GetTaskQueueConfigTableHealthErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/management/v1/warehouse/{warehouse_id}/task-queue/table_health/config',
+    ...options
+});
+
+/**
+ * Set the configuration for a Task Queue.
+ *
+ * These configurations are global per warehouse and shared across all instances of this kind of task.
+ */
+export const setTaskQueueConfigTableHealth = <ThrowOnError extends boolean = false>(options: Options<SetTaskQueueConfigTableHealthData, ThrowOnError>): RequestResult<SetTaskQueueConfigTableHealthResponses, SetTaskQueueConfigTableHealthErrors, ThrowOnError> => (options.client ?? client).post<SetTaskQueueConfigTableHealthResponses, SetTaskQueueConfigTableHealthErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/management/v1/warehouse/{warehouse_id}/task-queue/table_health/config',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Schedule a task for an entity.
+ *
+ * Pre-checks run against the warehouse config and target entity
+ * properties before the task is enqueued. A failure surfaces as `400`
+ * with a specific error code (see the operator guide for the full set
+ * of pre-check codes).
+ *
+ * When a task is already active for the same (warehouse, entity,
+ * queue) triple, the call returns `409 TaskAlreadyActive` with the
+ * existing `task-id` in the body — chain to `POST /task/control`
+ * with `run-now` or `run-at` to retime it without an extra
+ * `task/list` round-trip.
+ */
+export const scheduleTaskTableHealth = <ThrowOnError extends boolean = false>(options: Options<ScheduleTaskTableHealthData, ThrowOnError>): RequestResult<ScheduleTaskTableHealthResponses, ScheduleTaskTableHealthErrors, ThrowOnError> => (options.client ?? client).post<ScheduleTaskTableHealthResponses, ScheduleTaskTableHealthErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/management/v1/warehouse/{warehouse_id}/task-queue/table_health/schedule',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get the configuration for a Task Queue.
+ *
+ * These configurations are global per warehouse and shared across all instances of this kind of task.
+ */
 export const getTaskQueueConfigTabularPurge = <ThrowOnError extends boolean = false>(options: Options<GetTaskQueueConfigTabularPurgeData, ThrowOnError>): RequestResult<GetTaskQueueConfigTabularPurgeResponses, GetTaskQueueConfigTabularPurgeErrors, ThrowOnError> => (options.client ?? client).get<GetTaskQueueConfigTabularPurgeResponses, GetTaskQueueConfigTabularPurgeErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/management/v1/warehouse/{warehouse_id}/task-queue/tabular_purge/config',
@@ -2556,7 +2621,12 @@ export const getTaskDetails = <ThrowOnError extends boolean = false>(options: Op
 /**
  * Control a set of tasks by their IDs (e.g., cancel, request stop, run now)
  *
- * Accepts at most 100 task IDs in one request.
+ * Accepts at most 100 task IDs in one request. A `run-at` that would move a task to a later
+ * time in the future fails with `400 TaskCannotBeMovedLater` if the task's queue has no
+ * schedule endpoint or is not known to this server, and otherwise with
+ * `400 ScheduledForTooFarInFuture` if the time is more than 365 days in the future. With
+ * either error, no task of the request moves. If several tasks are refused, the error names
+ * the first of them in `task-ids`.
  */
 export const controlTasks = <ThrowOnError extends boolean = false>(options: Options<ControlTasksData, ThrowOnError>): RequestResult<ControlTasksResponses, ControlTasksErrors, ThrowOnError> => (options.client ?? client).post<ControlTasksResponses, ControlTasksErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -2591,9 +2661,7 @@ export const getViewActions = <ThrowOnError extends boolean = false>(options: Op
 });
 
 /**
- * List View Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * List View Grants
  *
  * Lists the grants held directly on this view. Grants do not inherit.
  *
@@ -2608,9 +2676,7 @@ export const listViewGrants = <ThrowOnError extends boolean = false>(options: Op
 });
 
 /**
- * Apply View Grants [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Apply View Grants
  *
  * Creates the grants in `writes` and removes those in `deletes`, atomically.
  * Idempotent. Success is `204` with no body: whether an entry was already in
@@ -2627,9 +2693,7 @@ export const applyViewGrants = <ThrowOnError extends boolean = false>(options: O
 });
 
 /**
- * Get Grantable Privileges on a view [Preview]
- *
- * This API may change in a backward-incompatible way in a future release.
+ * Get Grantable Privileges on a view
  *
  * Every privilege this view publishes, each marked with whether the caller may
  * administer it here. Not filtered: a picker needs to show the ones it

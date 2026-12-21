@@ -91,6 +91,9 @@ const catalogWarehouseActions: LakekeeperWarehouseAction[] = [
   { action: 'manage_tags' },
   { action: 'accept_moved_namespace' },
   { action: 'register_table' },
+  { action: 'register_view' },
+  { action: 'list_table_health' },
+  { action: 'get_table_health_totals' },
 ];
 
 const catalogNamespaceActions: LakekeeperNamespaceAction[] = [
@@ -135,6 +138,7 @@ const catalogTableActions: LakekeeperTableAction[] = [
   { action: 'set_protection' },
   { action: 'read_grants' },
   { action: 'manage_tags' },
+  { action: 'get_health' },
 ];
 
 const catalogViewActions: LakekeeperViewAction[] = [
