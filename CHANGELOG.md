@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.42.0](https://github.com/lakekeeper/console-components/compare/v0.41.0...v0.42.0) (2026-12-21)
+
+
+### Features
+
+* **sql:** upgrade DuckDB-Wasm and Iceberg to DuckDB 2.0.0 ([#394](https://github.com/lakekeeper/console-components/issues/394)) ([d4641ab](https://github.com/lakekeeper/console-components/commit/d4641abbd83a9150a571d799b29384967fb87341))
+
 ## [0.41.0](https://github.com/lakekeeper/console-components/compare/v0.40.0...v0.41.0) (2026-12-21)
 
 
