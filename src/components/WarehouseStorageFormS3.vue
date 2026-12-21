@@ -463,7 +463,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useVisualStore } from '@/stores/visual';
-import { credentialNote, NO_CREDENTIAL } from '@/common/storageSave';
+import { credentialNote, CREDENTIAL_MISSING, NO_CREDENTIAL } from '@/common/storageSave';
 
 export type S3Flavor = 'aws' | 'cloudflare-r2' | 'aliyun-oss' | 's3-compat';
 
@@ -510,8 +510,12 @@ const credential = reactive<Record<string, any>>({
 
 onMounted(() => {
   if (props.initial?.['storage-profile']) Object.assign(profile, props.initial['storage-profile']);
-  if (props.initial?.['storage-credential'])
-    Object.assign(credential, props.initial['storage-credential']);
+  const seededCredential = props.initial?.['storage-credential'];
+  if (seededCredential) Object.assign(credential, seededCredential);
+  // An explicit null is a config without a credential, as Download writes "No
+  // credential"; a config that leaves the field out keeps the default mode.
+  else if (seededCredential === null && authModes.value.some((m) => m.value === NO_CREDENTIAL))
+    credential['credential-type'] = NO_CREDENTIAL;
 
   const layout = profile['storage-layout'];
   if (layout?.type) {
@@ -650,23 +654,27 @@ function getData() {
 // Every field the template marks with `*`, for the one auth mode actually on
 // screen. The dialog gates its Verify tab on this: verifying a configuration
 // that is missing half of itself only ever reports what the form already shows.
-const isComplete = computed(() => {
-  if (!profile.bucket) return false;
-  if (regionRequired.value && !profile.region) return false;
-  if (needsEndpoint.value && endpointRequired.value && !profile.endpoint) return false;
-  if (profile['sts-enabled'] && stsArnRequired.value && !profile['sts-role-arn']) return false;
+// `missingInput` names the first one still empty, so a blocked save can say
+// what to fill in; empty when nothing is missing.
+const missingInput = computed(() => {
+  if (!profile.bucket) return 'the bucket';
+  if (regionRequired.value && !profile.region) return 'the region';
+  if (needsEndpoint.value && endpointRequired.value && !profile.endpoint) return 'the endpoint';
+  if (profile['sts-enabled'] && stsArnRequired.value && !profile['sts-role-arn'])
+    return 'the STS role ARN';
   if (authMode.value === 'cloudflare-r2')
-    return (
-      !!credential['access-key-id'] &&
-      !!credential['secret-access-key'] &&
-      !!credential.token &&
-      !!credential['account-id']
-    );
+    return credential['access-key-id'] &&
+      credential['secret-access-key'] &&
+      credential.token &&
+      credential['account-id']
+      ? ''
+      : CREDENTIAL_MISSING;
   if (authMode.value === 'access-key' || authMode.value === 'aliyun-oss')
-    return !!credential['access-key-id'] && !!credential['secret-access-key'];
-  // System identity: the server holds the credential, there is nothing to enter.
-  return true;
+    return credential['access-key-id'] && credential['secret-access-key'] ? '' : CREDENTIAL_MISSING;
+  // System identity or No credential: there is nothing to enter.
+  return '';
 });
+const isComplete = computed(() => !missingInput.value);
 
 // The dialog saves a changed profile through a different endpoint than a changed
 // credential, so it asks which half moved. Compared the same way as `dirty`.
@@ -682,7 +690,7 @@ const readonlyCredentialNote = computed(() =>
   ),
 );
 
-defineExpose({ getData, isComplete, profileChanged });
+defineExpose({ getData, isComplete, missingInput, profileChanged });
 
 const visual = useVisualStore();
 const showSecret = ref(false);

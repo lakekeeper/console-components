@@ -309,7 +309,7 @@
 </template>
 
 <script setup lang="ts">
-import { credentialNote, NO_CREDENTIAL } from '@/common/storageSave';
+import { credentialNote, CREDENTIAL_MISSING, NO_CREDENTIAL } from '@/common/storageSave';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 
 const props = defineProps<{
@@ -350,8 +350,11 @@ const credential = reactive<Record<string, any>>({
 
 onMounted(() => {
   if (props.initial?.['storage-profile']) Object.assign(profile, props.initial['storage-profile']);
-  if (props.initial?.['storage-credential'])
-    Object.assign(credential, props.initial['storage-credential']);
+  const seededCredential = props.initial?.['storage-credential'];
+  if (seededCredential) Object.assign(credential, seededCredential);
+  // An explicit null is a config without a credential, as Download writes "No
+  // credential"; a config that leaves the field out keeps the default mode.
+  else if (seededCredential === null) credential['credential-type'] = NO_CREDENTIAL;
 
   const layout = profile['storage-layout'];
   if (layout?.type) {
@@ -472,14 +475,19 @@ function getData() {
 // Every field the template marks with `*`, for the one auth mode actually on
 // screen. The dialog gates its Verify tab on this: verifying a configuration
 // that is missing half of itself only ever reports what the form already shows.
-const isComplete = computed(() => {
-  if (!profile.bucket || dottedBucket.value || !!bucketShapeError.value) return false;
-  if (!profile.region) return false;
-  if (useCustomEndpoint.value && !profile.endpoint) return false;
-  if (profile['sts-enabled'] && !profile['credentials-group-urn']) return false;
-  if (credential['credential-type'] === NO_CREDENTIAL) return true;
-  return !!credential['access-key-id'] && !!credential['secret-access-key'];
+// `missingInput` names the first one still empty or invalid, so a blocked save
+// can say what to fill in; empty when nothing is missing.
+const missingInput = computed(() => {
+  if (!profile.bucket || dottedBucket.value || !!bucketShapeError.value)
+    return 'a valid bucket name';
+  if (!profile.region) return 'the region';
+  if (useCustomEndpoint.value && !profile.endpoint) return 'the endpoint';
+  if (profile['sts-enabled'] && !profile['credentials-group-urn'])
+    return 'the credentials group URN';
+  if (credential['credential-type'] === NO_CREDENTIAL) return '';
+  return credential['access-key-id'] && credential['secret-access-key'] ? '' : CREDENTIAL_MISSING;
 });
+const isComplete = computed(() => !missingInput.value);
 
 // The dialog saves a changed profile through a different endpoint than a changed
 // credential, so it asks which half moved.
@@ -493,7 +501,7 @@ const readonlyCredentialNote = computed(() =>
   credentialNote(String(credential['credential-type']), 'Access key'),
 );
 
-defineExpose({ getData, isComplete, profileChanged });
+defineExpose({ getData, isComplete, missingInput, profileChanged });
 
 const showSecret = ref(false);
 

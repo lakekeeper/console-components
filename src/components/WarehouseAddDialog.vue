@@ -692,7 +692,7 @@ import {
 import { Intent, ObjectType } from '../common/enums';
 import { WarehousObject } from '@/common/interfaces';
 import { applyStorageProviderPreferences } from '../common/storageProviderOrder';
-import { NO_CREDENTIAL, storageSaveRoute } from '@/common/storageSave';
+import { CREDENTIAL_MISSING, NO_CREDENTIAL, storageSaveRoute } from '@/common/storageSave';
 import { useUserStore } from '../stores/user';
 import { useMenuBoundary } from '@/composables/useMenuBoundary';
 import { useWarehousePermissions } from '@/composables/useCatalogPermissions';
@@ -1284,6 +1284,8 @@ const canUpdateStorage = computed(
 );
 const saveStorageBlockedHint = computed(() => {
   if (!storageFormDirty.value || storageFormComplete.value) return '';
+  const missing = storageFormMissing.value;
+  if (missing && missing !== CREDENTIAL_MISSING) return `Fill in ${missing} to save.`;
   return storageProfileChanged.value
     ? 'Saving a profile change sends the credential again, and the stored one is never shown — enter it, or pick "No credential" where the provider offers it.'
     : 'Fill in every credential field to save the new credential.';
@@ -1341,6 +1343,7 @@ function emitCatalogSettings() {
 const storageFormRef = ref<{
   getData?: () => WarehousObject;
   isComplete?: boolean;
+  missingInput?: string;
   profileChanged?: boolean;
 } | null>(null);
 
@@ -1506,6 +1509,8 @@ function credentialEntered(credential: Record<string, any> | undefined): boolean
 // it inside a computed tracks the form's reactive fields, so the gate follows
 // what has been typed. A form that does not report is taken at its word.
 const storageFormComplete = computed(() => storageFormRef.value?.isComplete ?? true);
+// The first required input a form still lacks; forms that do not say leave it empty.
+const storageFormMissing = computed<string>(() => storageFormRef.value?.missingInput ?? '');
 // A form that does not report is taken to have changed its profile, the route
 // that sends everything.
 const storageProfileChanged = computed(() => storageFormRef.value?.profileChanged ?? true);
