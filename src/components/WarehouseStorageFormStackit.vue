@@ -311,6 +311,7 @@
 <script setup lang="ts">
 import { credentialNote, CREDENTIAL_MISSING, NO_CREDENTIAL } from '@/common/storageSave';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { STACKIT_REGIONS } from '@/common/storageRegions';
 
 const props = defineProps<{
   // Seed values, e.g. from an imported config or an existing warehouse.
@@ -547,10 +548,8 @@ watch(
   { deep: true },
 );
 
-// STACKIT hosts eu01 in Germany and eu02 in Austria. Object Storage is offered
-// per region and the endpoint follows it, so a free-text combobox keeps a new
-// region usable without a release.
-const regions = ['eu01', 'eu02'];
+// A free-text combobox keeps a new region usable without a release.
+const regions = STACKIT_REGIONS;
 
 // The data platform is a separate STACKIT product, offered in eu01 only, so the
 // option is listed but gated on the region rather than hidden — someone looking
