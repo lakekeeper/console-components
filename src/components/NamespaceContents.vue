@@ -367,31 +367,22 @@
       <v-card>
         <v-card-title class="text-subtitle-1 d-flex align-center py-3">
           <v-icon color="error" class="mr-2">mdi-delete-outline</v-icon>
-          Delete {{ bulkCandidates.length }} {{ bulkCandidates.length === 1 ? 'item' : 'items' }}?
+          {{ bulkTitle }}
         </v-card-title>
         <v-card-text>
-          <v-alert type="warning" variant="tonal" density="compact" class="mb-3">
-            This permanently removes the selected items and cannot be undone.
-            {{ bulkForce ? '' : 'Delete-protected items will be skipped.' }}
-          </v-alert>
-          <v-alert v-if="bulkKept" type="info" variant="tonal" density="compact" class="mb-3">
-            {{ bulkKept }} of the selected {{ bulkKept === 1 ? 'stays' : 'stay' }}: namespaces are
-            deleted one at a time, and anything you are not allowed to delete is kept.
-          </v-alert>
-          <v-switch
-            v-if="bulkCandidates.some((r) => r.kind === 'table' || r.kind === 'view')"
-            v-model="bulkForce"
-            color="info"
-            density="compact"
-            :label="
-              bulkForce ? 'Force: bypass protection and soft-deletion' : 'Force off'
-            "></v-switch>
-          <v-switch
-            v-if="bulkCandidates.some((r) => r.kind === 'table')"
-            v-model="bulkPurge"
-            color="info"
-            density="compact"
-            :label="bulkPurge ? 'Purge the tables\' data and metadata' : 'Purge off'"></v-switch>
+          <template v-if="!bulkDone">
+            <v-alert type="warning" variant="tonal" density="compact" class="mb-3">
+              This permanently removes the selected items and cannot be undone.
+            </v-alert>
+            <v-alert v-if="bulkKept" type="info" variant="tonal" density="compact" class="mb-3">
+              {{ bulkKept }} of the selected {{ bulkKept === 1 ? 'stays' : 'stay' }}: namespaces are
+              deleted one at a time, and anything you are not allowed to delete is kept.
+            </v-alert>
+            <DropOptionGroup
+              v-if="bulkOptions.length"
+              v-model="bulkChoice"
+              :options="bulkOptions" />
+          </template>
 
           <v-list v-if="bulkResults.length" density="compact" class="mt-2" max-height="220">
             <v-list-item v-for="r in bulkResults" :key="r.name">
@@ -400,7 +391,10 @@
                   {{ r.ok ? 'mdi-check-circle' : 'mdi-alert-circle' }}
                 </v-icon>
               </template>
-              <v-list-item-title class="text-body-2">{{ r.name }}</v-list-item-title>
+              <v-list-item-title class="text-body-2">
+                {{ r.name }}
+                <span class="text-caption text-medium-emphasis ml-1">{{ r.kind }}</span>
+              </v-list-item-title>
               <v-list-item-subtitle v-if="!r.ok" class="text-error">
                 {{ r.reason }}
               </v-list-item-subtitle>
@@ -449,6 +443,7 @@ import DatasetCreate from './DatasetCreate.vue';
 import TableCreate from './TableCreate.vue';
 import TableRegister from './TableRegister.vue';
 import DeleteDialog from './DeleteDialog.vue';
+import DropOptionGroup, { type DropOption } from './DropOptionGroup.vue';
 import ContentDetailsPanel from './ContentDetailsPanel.vue';
 import DetailsSidePanel from './DetailsSidePanel.vue';
 
@@ -1069,7 +1064,13 @@ async function dropRow(row: ContentRow, options: any) {
     } else if (row.kind === 'view') {
       await functions.dropView(props.warehouseId, props.namespacePath, row.name, options, true);
     } else {
-      await functions.dropGenericTable(props.warehouseId, props.namespacePath, row.name, true);
+      await functions.dropGenericTableWithOptions(
+        props.warehouseId,
+        props.namespacePath,
+        row.name,
+        { purgeRequested: !!options?.purgeRequested, force: !!options?.force },
+        true,
+      );
     }
     await afterChange();
   } catch {
@@ -1220,11 +1221,12 @@ async function executeRename() {
 // Bulk delete — tabular rows only; a namespace takes the per-row dialog, where
 // recursion is a deliberate choice.
 const bulkOpen = ref(false);
-const bulkForce = ref(false);
-const bulkPurge = ref(false);
+const bulkChoice = ref<Record<string, boolean>>({ force: false, purge: false });
+const bulkForce = computed(() => !!bulkChoice.value.force);
+const bulkPurge = computed(() => !!bulkChoice.value.purge);
 const bulkDeleting = ref(false);
 const bulkDone = ref(false);
-const bulkResults = ref<Array<{ name: string; ok: boolean; reason?: string }>>([]);
+const bulkResults = ref<Array<{ name: string; kind: string; ok: boolean; reason?: string }>>([]);
 const bulkCandidates = computed(() =>
   selected.value.filter(
     (r) =>
@@ -1232,10 +1234,45 @@ const bulkCandidates = computed(() =>
   ),
 );
 const bulkKept = computed(() => selected.value.length - bulkCandidates.value.length);
+const KIND_LABEL: Partial<Record<Kind, string>> = {
+  table: 'table',
+  view: 'view',
+  generic: 'generic table',
+  dataset: 'dataset',
+};
+const bulkOptions = computed<DropOption[]>(() => {
+  const kinds = new Set(bulkCandidates.value.map((r) => r.kind));
+  const withFiles = kinds.has('table') || kinds.has('generic') || kinds.has('dataset');
+  const options: DropOption[] = [];
+  if (withFiles) {
+    options.push({
+      key: 'purge',
+      title: 'Purge data files',
+      on: 'The data files of the selected tables, generic tables and datasets are removed from storage.',
+      off: 'The files stay in storage; only the catalog entries go.',
+    });
+  }
+  if (kinds.size) {
+    options.push({
+      key: 'force',
+      title: 'Force',
+      on: 'Delete protection is ignored, and nothing waits for soft deletion.',
+      off: 'Protected items are skipped.',
+    });
+  }
+  return options;
+});
+// Once done, the deleted rows have left the selection: count the results.
+const bulkTitle = computed(() => {
+  const plural = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`;
+  if (!bulkDone.value) return `Delete ${plural(bulkCandidates.value.length)}?`;
+  const ok = bulkResults.value.filter((r) => r.ok).length;
+  const total = bulkResults.value.length;
+  return ok === total ? `Deleted ${plural(ok)}` : `Deleted ${ok} of ${plural(total)}`;
+});
 
 function openBulkDelete() {
-  bulkForce.value = false;
-  bulkPurge.value = false;
+  bulkChoice.value = { force: false, purge: false };
   bulkDone.value = false;
   bulkResults.value = [];
   bulkOpen.value = true;
@@ -1280,13 +1317,20 @@ async function confirmBulkDelete() {
           false,
         );
       } else {
-        await functions.dropGenericTable(warehouseId, namespacePath, row.name, false);
+        await functions.dropGenericTableWithOptions(
+          warehouseId,
+          namespacePath,
+          row.name,
+          { purgeRequested: bulkPurge.value, force: bulkForce.value },
+          false,
+        );
       }
-      bulkResults.value.push({ name: row.name, ok: true });
+      bulkResults.value.push({ name: row.name, kind: KIND_LABEL[row.kind] ?? '', ok: true });
     } catch (error: any) {
       functions.handleError(error, 'NamespaceContents.confirmBulkDelete', false);
       bulkResults.value.push({
         name: row.name,
+        kind: KIND_LABEL[row.kind] ?? '',
         ok: false,
         reason: error?.error?.message || error?.message || 'Failed to delete',
       });

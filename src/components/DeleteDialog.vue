@@ -39,46 +39,9 @@
           </v-col>
         </v-row>
         <span v-if="props.type === 'namespace'">
-          <v-switch v-model="optionsNamespace.force" class="ml-4" color="info" density="compact">
-            <template #label>
-              <div>
-                <span>{{ optionsNamespace.force ? 'Force activated' : 'Force deactivated' }}</span>
-                <div v-if="optionsNamespace.force" class="text-caption text-error">
-                  Bypass Protection and skip Soft-Deletion
-                </div>
-              </div>
-            </template>
-          </v-switch>
-          <v-switch
-            v-model="optionsNamespace.recursive"
-            class="ml-4"
-            color="info"
-            density="compact">
-            <template #label>
-              <div>
-                <span>
-                  {{ optionsNamespace.recursive ? 'Recursive activated' : 'Recursive deactivated' }}
-                </span>
-                <div v-if="optionsNamespace.recursive" class="text-caption text-error">
-                  Recursive deletion of all objects in the namespace
-                </div>
-              </div>
-            </template>
-          </v-switch>
-          <v-switch v-model="optionsNamespace.purge" class="ml-4" color="info" density="compact">
-            <template #label>
-              <div>
-                <span>
-                  {{ optionsNamespace.purge ? 'Purge activated' : 'Purge deactivated' }}
-                </span>
-                <div v-if="optionsNamespace.purge" class="text-caption text-error">
-                  Purge deletes table and view data
-                </div>
-              </div>
-            </template>
-          </v-switch>
+          <NamespaceDropOptions v-model="optionsNamespace" />
         </span>
-        <span v-else-if="props.type === 'table'">
+        <span v-else-if="props.type === 'table' || props.type === 'generic-table'">
           <v-switch v-model="optionsTable.force" class="ml-4" color="info" density="compact">
             <template #label>
               <div>
@@ -100,7 +63,14 @@
                   {{ optionsTable.purgeRequested ? 'Purge activated' : 'Purge deactivated' }}
                 </span>
                 <div v-if="optionsTable.purgeRequested" class="text-caption text-error">
-                  Purge the underlying table's data and metadata
+                  {{
+                    props.type === 'generic-table'
+                      ? 'Delete all files under the location of the generic table'
+                      : "Purge the underlying table's data and metadata"
+                  }}
+                </div>
+                <div v-else-if="props.type === 'generic-table'" class="text-caption">
+                  The files under the location of the generic table are kept
                 </div>
               </div>
             </template>
@@ -138,10 +108,11 @@
 <script lang="ts" setup>
 import { ref, reactive } from 'vue';
 import CopyableName from './CopyableName.vue';
+import NamespaceDropOptions, { type NamespaceDropChoice } from './NamespaceDropOptions.vue';
 
 const deleteName = ref('');
 const expanded = ref(false);
-const optionsNamespace = reactive({
+const optionsNamespace = ref<NamespaceDropChoice>({
   force: false,
   recursive: false,
   purge: false,
@@ -171,7 +142,7 @@ const isDialogActive = ref(false);
 
 function confirm() {
   if (props.type === 'namespace') {
-    emit('deleteWithOptions', optionsNamespace);
+    emit('deleteWithOptions', optionsNamespace.value);
   } else if (props.type === 'table' || props.type === 'generic-table') {
     emit('deleteTableWithOptions', optionsTable);
   } else if (props.type === 'view') {

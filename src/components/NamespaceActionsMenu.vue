@@ -77,6 +77,14 @@
       <v-card-title class="d-flex align-center text-subtitle-1 py-3">
         <v-icon class="mr-2" color="error">mdi-delete-outline</v-icon>
         Delete namespace
+        <v-spacer></v-spacer>
+        <v-btn
+          icon="mdi-close"
+          variant="text"
+          size="small"
+          title="Close"
+          :disabled="deleting"
+          @click="deleteOpen = false"></v-btn>
       </v-card-title>
       <v-divider></v-divider>
       <v-card-text>
@@ -86,27 +94,10 @@
           from the catalog.
           <span class="text-error font-weight-bold">This cannot be undone.</span>
         </p>
-        <v-checkbox
-          v-model="recursive"
-          density="compact"
-          hide-details
-          color="error"
-          label="Recursive (also delete contained tables, views and namespaces)"></v-checkbox>
-        <v-checkbox
-          v-model="purge"
-          density="compact"
-          hide-details
-          color="error"
-          label="Purge data files from storage"></v-checkbox>
-        <v-checkbox
-          v-model="force"
-          density="compact"
-          hide-details
-          color="error"
-          label="Force delete (ignore protection)"></v-checkbox>
+        <NamespaceDropOptions v-model="dropChoice" />
         <v-text-field
           v-model="confirmName"
-          class="mt-3"
+          class="mt-4"
           density="compact"
           variant="outlined"
           autocomplete="off"
@@ -141,6 +132,7 @@ import { isForbiddenError, isNotFoundError } from '@/common/errorUtils';
 import EntitySettingsDialog from './EntitySettingsDialog.vue';
 import MoveNamespaceDialog from './MoveNamespaceDialog.vue';
 import CopyableName from './CopyableName.vue';
+import NamespaceDropOptions, { type NamespaceDropChoice } from './NamespaceDropOptions.vue';
 import type { GetNamespaceResponse } from '@/gen/iceberg/types.gen';
 
 const props = defineProps<{
@@ -164,9 +156,7 @@ const menuOpen = ref(false);
 const deleteOpen = ref(false);
 const deleting = ref(false);
 const deleteError = ref<string | null>(null);
-const recursive = ref(false);
-const purge = ref(false);
-const force = ref(false);
+const dropChoice = ref<NamespaceDropChoice>({ recursive: false, purge: false, force: false });
 const protectedState = ref(false);
 const namespaceId = ref('');
 
@@ -245,9 +235,7 @@ watch(() => [props.warehouseId, props.namespacePath], load);
 function openDelete() {
   menuOpen.value = false;
   deleteError.value = null;
-  recursive.value = false;
-  purge.value = false;
-  force.value = false;
+  dropChoice.value = { recursive: false, purge: false, force: false };
   confirmName.value = '';
   deleteOpen.value = true;
 }
@@ -267,7 +255,7 @@ async function confirmDelete() {
     await functions.dropNamespace(
       props.warehouseId,
       props.namespacePath,
-      { recursive: recursive.value, purge: purge.value, force: force.value } as any,
+      { ...dropChoice.value } as any,
       true,
     );
     deleteOpen.value = false;
