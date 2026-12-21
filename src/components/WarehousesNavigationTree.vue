@@ -159,7 +159,7 @@
         indent-lines="default"
         expand-icon="mdi-chevron-right"
         collapse-icon="mdi-chevron-down"
-        no-data-text="No warehouses available"
+        no-data-text="No warehouses visible to you"
         class="tree-view pa-2"
         style="background-color: transparent !important; --v-treeview-indent-line-opacity: 0.2">
         <template v-slot:prepend="{ item }">

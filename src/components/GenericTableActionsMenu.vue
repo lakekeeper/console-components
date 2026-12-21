@@ -77,6 +77,19 @@
           from the catalog.
           <span class="text-error font-weight-bold">This cannot be undone.</span>
         </p>
+        <v-checkbox
+          v-model="purge"
+          density="compact"
+          hide-details
+          color="error"
+          label="Purge: delete all files under its location"></v-checkbox>
+        <div class="text-caption text-medium-emphasis ml-10 mb-2">
+          {{
+            purge
+              ? 'The files are deleted from storage.'
+              : 'The files under its location are kept in storage.'
+          }}
+        </div>
         <v-text-field
           v-model="confirmName"
           class="mt-1"
@@ -163,6 +176,7 @@ async function onMoved(destination: string[], movedName: string) {
 }
 
 const deleteOpen = ref(false);
+const purge = ref(false);
 const deleting = ref(false);
 const deleteError = ref<string | null>(null);
 const confirmName = ref('');
@@ -200,6 +214,7 @@ watch(() => [props.warehouseId, props.namespaceId, props.tableName], load);
 
 function openDelete() {
   menuOpen.value = false;
+  purge.value = false;
   deleteError.value = null;
   confirmName.value = '';
   deleteOpen.value = true;
@@ -209,7 +224,13 @@ async function confirmDelete() {
   deleting.value = true;
   deleteError.value = null;
   try {
-    await functions.dropGenericTable(props.warehouseId, props.namespaceId, props.tableName, true);
+    await functions.dropGenericTableWithOptions(
+      props.warehouseId,
+      props.namespaceId,
+      props.tableName,
+      { purgeRequested: purge.value },
+      true,
+    );
     deleteOpen.value = false;
     // Table is gone — leave the table route for its namespace.
     await router.replace({
