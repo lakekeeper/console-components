@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.41.0](https://github.com/lakekeeper/console-components/compare/v0.40.0...v0.41.0) (2026-12-21)
+
+
+### Features
+
+* regenerate the management, catalog and generic-table clients ([109f7d3](https://github.com/lakekeeper/console-components/commit/109f7d381c5fb5fd38ddf3232e82924fc72d39c6))
+* **ui:** explain an empty warehouse list ([65eb352](https://github.com/lakekeeper/console-components/commit/65eb352c9a3c2991b261cd7b37d99995dd08f092))
+* **ui:** purge choice for generic tables and a clearer namespace delete ([c44237b](https://github.com/lakekeeper/console-components/commit/c44237b1f2473bb48265dc7ecd243682f78d2ef1))
+* **ui:** share storage providers and regions ([66ffe68](https://github.com/lakekeeper/console-components/commit/66ffe68bfbb222413efe80685f72967ab125a744))
+
 ## [0.40.0](https://github.com/lakekeeper/console-components/compare/v0.39.0...v0.40.0) (2026-12-21)
 
 
