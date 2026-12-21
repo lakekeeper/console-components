@@ -252,6 +252,11 @@
                         warehouse['storage-profile']['path-style-access'] ? 'success' : 'default'
                       "
                       size="small"></v-icon>
+                    <span class="d-sr-only">
+                      {{
+                        warehouse['storage-profile']['path-style-access'] ? 'Enabled' : 'Disabled'
+                      }}
+                    </span>
                   </div>
                 </v-col>
                 <v-col cols="12" sm="6" md="4">
@@ -265,6 +270,9 @@
                       "
                       :color="warehouse['storage-profile']['sts-enabled'] ? 'success' : 'default'"
                       size="small"></v-icon>
+                    <span class="d-sr-only">
+                      {{ warehouse['storage-profile']['sts-enabled'] ? 'Enabled' : 'Disabled' }}
+                    </span>
                   </div>
                 </v-col>
                 <v-col cols="12" sm="6" md="4" v-if="warehouse['storage-profile'].flavor">
@@ -288,6 +296,35 @@
                           : 'default'
                       "
                       size="small"></v-icon>
+                    <span class="d-sr-only">
+                      {{
+                        warehouse['storage-profile']['allow-alternative-protocols']
+                          ? 'Enabled'
+                          : 'Disabled'
+                      }}
+                    </span>
+                  </div>
+                </v-col>
+                <v-col cols="12" sm="6" md="4">
+                  <div class="text-overline text-medium-emphasis">Object Tagging</div>
+                  <div class="mt-2">
+                    <v-icon
+                      :icon="
+                        warehouse['storage-profile']['allow-object-tagging']
+                          ? 'mdi-check-circle'
+                          : 'mdi-close-circle'
+                      "
+                      :color="
+                        warehouse['storage-profile']['allow-object-tagging'] ? 'success' : 'default'
+                      "
+                      size="small"></v-icon>
+                    <span class="d-sr-only">
+                      {{
+                        warehouse['storage-profile']['allow-object-tagging']
+                          ? 'Enabled'
+                          : 'Disabled'
+                      }}
+                    </span>
                   </div>
                 </v-col>
               </template>

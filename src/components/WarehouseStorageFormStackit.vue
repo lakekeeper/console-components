@@ -12,11 +12,11 @@
           v-model="profile.bucket"
           :hint="lockLocation ? lockedHint : 'Bucket name only — e.g. customer360, not s3://…'"
           persistent-hint
-          label="Bucket *"
+          :label="readonly ? 'Bucket' : 'Bucket *'"
           placeholder="customer360"
           :readonly="lockLocation"
-          :error="!profile.bucket || dottedBucket || !!bucketShapeError"
-          :rules="[rules.required, rules.nameOnly, rules.noDot]"></v-text-field>
+          :error="!readonly && (!profile.bucket || dottedBucket || !!bucketShapeError)"
+          :rules="readonly ? [] : [rules.required, rules.nameOnly, rules.noDot]"></v-text-field>
       </v-col>
       <v-col cols="12" md="6">
         <!-- The example carries the point the label cannot: this is a path inside
@@ -56,11 +56,11 @@
           hint="Where the bucket lives"
           persistent-hint
           :items="regions"
-          label="Region *"
-          :error="!profile.region"
+          :label="readonly ? 'Region' : 'Region *'"
+          :error="!readonly && !profile.region"
           placeholder="eu01"
           :readonly="lockLocation"
-          :rules="[rules.required]"></v-combobox>
+          :rules="readonly ? [] : [rules.required]"></v-combobox>
       </v-col>
       <!-- With the endpoint showing, the two split the rest a third to two
            thirds: the select holds two fixed titles, the URL does not. -->
@@ -78,11 +78,11 @@
         <v-text-field
           density="compact"
           v-model="profile.endpoint"
-          label="Endpoint *"
+          :label="readonly ? 'Endpoint' : 'Endpoint *'"
           placeholder="https://object.storage.eu01.onstackit.cloud"
           :readonly="lockLocation"
-          :error="!profile.endpoint"
-          :rules="[rules.required]"
+          :error="!readonly && !profile.endpoint"
+          :rules="readonly ? [] : [rules.required]"
           hint="Full URL of the endpoint"
           persistent-hint></v-text-field>
       </v-col>
@@ -95,33 +95,56 @@
          against it. The hints name the source instead, which is the part that
          actually gets confused with a service-account key. -->
     <div class="text-subtitle-2 mt-6 mb-2">Authentication</div>
-    <v-row dense class="mb-3">
-      <v-col cols="12" md="6">
-        <v-text-field
-          density="compact"
-          v-model="credential['access-key-id']"
-          hint="The Access key ID from the credentials group — not a STACKIT service-account key"
-          persistent-hint
-          label="Access Key ID *"
-          autocomplete="username"
-          :error="!credential['access-key-id']"
-          :rules="[rules.accessKeyId]"></v-text-field>
-      </v-col>
-      <v-col cols="12" md="6">
-        <v-text-field
-          density="compact"
-          v-model="credential['secret-access-key']"
-          hint="The Secret access key shown with it — STACKIT shows it once, at creation"
-          persistent-hint
-          label="Secret Access Key *"
-          autocomplete="current-password"
-          :error="!credential['secret-access-key']"
-          :type="showSecret ? 'text' : 'password'"
-          :append-inner-icon="showSecret ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
-          :rules="[rules.secretAccessKey]"
-          @click:append-inner="showSecret = !showSecret"></v-text-field>
-      </v-col>
-    </v-row>
+    <div v-if="readonly" class="text-body-2 text-medium-emphasis mb-3">
+      {{ readonlyCredentialNote }}
+    </div>
+    <template v-else>
+      <v-btn-toggle
+        v-model="credential['credential-type']"
+        mandatory
+        divided
+        variant="outlined"
+        density="comfortable"
+        class="mb-3">
+        <v-btn value="stackit-access-key">Access key</v-btn>
+        <v-btn :value="NO_CREDENTIAL">No credential</v-btn>
+      </v-btn-toggle>
+      <v-alert
+        v-if="credential['credential-type'] === NO_CREDENTIAL"
+        type="info"
+        variant="tonal"
+        density="compact"
+        class="mb-3">
+        Lakekeeper stores no credential for this warehouse — for buckets it can reach without one.
+      </v-alert>
+      <v-row v-else dense class="mb-3">
+        <v-col cols="12" md="6">
+          <v-text-field
+            density="compact"
+            v-model="credential['access-key-id']"
+            hint="The Access key ID from the credentials group — not a STACKIT service-account key"
+            persistent-hint
+            :label="readonly ? 'Access Key ID' : 'Access Key ID *'"
+            autocomplete="username"
+            :error="!readonly && !credential['access-key-id']"
+            :rules="readonly ? [] : [rules.accessKeyId]"></v-text-field>
+        </v-col>
+        <v-col cols="12" md="6">
+          <v-text-field
+            density="compact"
+            v-model="credential['secret-access-key']"
+            hint="The Secret access key shown with it — STACKIT shows it once, at creation"
+            persistent-hint
+            :label="readonly ? 'Secret Access Key' : 'Secret Access Key *'"
+            autocomplete="current-password"
+            :error="!readonly && !credential['secret-access-key']"
+            :type="showSecret ? 'text' : 'password'"
+            :append-inner-icon="showSecret ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
+            :rules="readonly ? [] : [rules.secretAccessKey]"
+            @click:append-inner="showSecret = !showSecret"></v-text-field>
+        </v-col>
+      </v-row>
+    </template>
 
     <!-- 4. What do query engines get? Both paths are on by default and are not
          exclusive: remote signing stays available while STS vends credentials, and
@@ -159,12 +182,12 @@
         <v-text-field
           density="compact"
           v-model="profile['credentials-group-urn']"
-          label="Credentials group URN *"
-          :error="!profile['credentials-group-urn']"
+          :label="readonly ? 'Credentials group URN' : 'Credentials group URN *'"
+          :error="!readonly && !profile['credentials-group-urn']"
           placeholder="urn:sgws:identity::87066461224079950546:group/credentials-group-a1b2c3"
           hint="e.g. urn:sgws:identity::<account>:group/credentials-group-<id> — paste it from the credentials group"
           persistent-hint
-          :rules="[rules.required]"></v-text-field>
+          :rules="readonly ? [] : [rules.required]"></v-text-field>
         <v-text-field
           density="compact"
           class="mt-3"
@@ -286,6 +309,7 @@
 </template>
 
 <script setup lang="ts">
+import { credentialNote, CREDENTIAL_MISSING, NO_CREDENTIAL } from '@/common/storageSave';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 
 const props = defineProps<{
@@ -294,6 +318,9 @@ const props = defineProps<{
   // An existing warehouse cannot move: the backend rejects a profile update that
   // changes the location, so those fields are read-only instead of silently failing.
   lockLocation?: boolean;
+  // Shown, not edited: no required marks or errors, and the credential —
+  // never returned by the API — is summarised instead of offered as empty fields.
+  readonly?: boolean;
 }>();
 
 // The parent needs to know whether anything was edited — to gate "Update
@@ -323,8 +350,11 @@ const credential = reactive<Record<string, any>>({
 
 onMounted(() => {
   if (props.initial?.['storage-profile']) Object.assign(profile, props.initial['storage-profile']);
-  if (props.initial?.['storage-credential'])
-    Object.assign(credential, props.initial['storage-credential']);
+  const seededCredential = props.initial?.['storage-credential'];
+  if (seededCredential) Object.assign(credential, seededCredential);
+  // An explicit null is a config without a credential, as Download writes "No
+  // credential"; a config that leaves the field out keeps the default mode.
+  else if (seededCredential === null) credential['credential-type'] = NO_CREDENTIAL;
 
   const layout = profile['storage-layout'];
   if (layout?.type) {
@@ -338,6 +368,7 @@ onMounted(() => {
   useCustomEndpoint.value = !!profile.endpoint;
 
   baseline = JSON.stringify(getData());
+  profileBaseline.value = JSON.stringify(getData()['storage-profile']);
 });
 
 // Declared before the watcher below it, which clears the field the box reveals.
@@ -353,6 +384,7 @@ watch(useCustomEndpoint, (on) => {
 // editing a field and undoing it reports clean again. The watcher itself is
 // registered at the bottom of this file, once everything it reads exists.
 let baseline = '';
+const profileBaseline = ref('');
 
 const layoutType = ref<'default' | 'tabular-only' | 'full-hierarchy'>('default');
 const layoutTabular = ref('tabular-{name}-{uuid}');
@@ -427,6 +459,9 @@ function getData() {
     delete cleanProfile['credentials-group-urn'];
   }
 
+  // Sent as null: the warehouse then carries no credential at all.
+  if (credential['credential-type'] === NO_CREDENTIAL)
+    return { 'storage-profile': cleanProfile, 'storage-credential': null };
   const cleanCredential: Record<string, any> = {
     type: 'stackit',
     'credential-type': 'stackit-access-key',
@@ -440,15 +475,33 @@ function getData() {
 // Every field the template marks with `*`, for the one auth mode actually on
 // screen. The dialog gates its Verify tab on this: verifying a configuration
 // that is missing half of itself only ever reports what the form already shows.
-const isComplete = computed(() => {
-  if (!profile.bucket || dottedBucket.value || !!bucketShapeError.value) return false;
-  if (!profile.region) return false;
-  if (useCustomEndpoint.value && !profile.endpoint) return false;
-  if (profile['sts-enabled'] && !profile['credentials-group-urn']) return false;
-  return !!credential['access-key-id'] && !!credential['secret-access-key'];
+// `missingInput` names the first one still empty or invalid, so a blocked save
+// can say what to fill in; empty when nothing is missing.
+const missingInput = computed(() => {
+  if (!profile.bucket || dottedBucket.value || !!bucketShapeError.value)
+    return 'a valid bucket name';
+  if (!profile.region) return 'the region';
+  if (useCustomEndpoint.value && !profile.endpoint) return 'the endpoint';
+  if (profile['sts-enabled'] && !profile['credentials-group-urn'])
+    return 'the credentials group URN';
+  if (credential['credential-type'] === NO_CREDENTIAL) return '';
+  return credential['access-key-id'] && credential['secret-access-key'] ? '' : CREDENTIAL_MISSING;
 });
+const isComplete = computed(() => !missingInput.value);
 
-defineExpose({ getData, isComplete });
+// The dialog saves a changed profile through a different endpoint than a changed
+// credential, so it asks which half moved.
+const profileChanged = computed(
+  () =>
+    !!profileBaseline.value &&
+    JSON.stringify(getData()['storage-profile']) !== profileBaseline.value,
+);
+
+const readonlyCredentialNote = computed(() =>
+  credentialNote(String(credential['credential-type']), 'Access key'),
+);
+
+defineExpose({ getData, isComplete, missingInput, profileChanged });
 
 const showSecret = ref(false);
 

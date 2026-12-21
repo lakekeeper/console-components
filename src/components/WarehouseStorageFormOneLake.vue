@@ -6,25 +6,25 @@
         <v-text-field
           density="compact"
           v-model="profile['workspace-id']"
-          label="Workspace ID *"
+          :label="readonly ? 'Workspace ID' : 'Workspace ID *'"
           placeholder="12345678-1234-1234-1234-123456789abc"
           :readonly="lockLocation"
           :hint="lockLocation ? lockedHint : 'UUID of the Fabric workspace this warehouse lives in'"
           persistent-hint
-          :error="!profile['workspace-id']"
-          :rules="[rules.required]"></v-text-field>
+          :error="!readonly && !profile['workspace-id']"
+          :rules="readonly ? [] : [rules.required]"></v-text-field>
       </v-col>
       <v-col cols="12" md="6">
         <v-text-field
           density="compact"
           v-model="profile['lakehouse-id']"
-          label="Lakehouse ID *"
+          :label="readonly ? 'Lakehouse ID' : 'Lakehouse ID *'"
           placeholder="87654321-4321-4321-4321-abc987654321"
           :readonly="lockLocation"
           :hint="lockLocation ? lockedHint : 'UUID of the lakehouse within the workspace'"
           persistent-hint
-          :error="!profile['lakehouse-id']"
-          :rules="[rules.required]"></v-text-field>
+          :error="!readonly && !profile['lakehouse-id']"
+          :rules="readonly ? [] : [rules.required]"></v-text-field>
       </v-col>
     </v-row>
 
@@ -57,60 +57,65 @@
 
     <!-- 2. How does Lakekeeper authenticate? Only the chosen mode's fields. -->
     <div class="text-subtitle-2 mt-6 mb-2">Authentication</div>
-    <v-btn-toggle
-      v-if="authModes.length > 1"
-      v-model="authMode"
-      mandatory
-      divided
-      variant="outlined"
-      density="comfortable"
-      class="mb-3">
-      <v-btn v-for="mode in authModes" :key="mode.value" :value="mode.value">
-        {{ mode.title }}
-      </v-btn>
-    </v-btn-toggle>
+    <div v-if="readonly" class="text-body-2 text-medium-emphasis mb-3">
+      {{ readonlyCredentialNote }}
+    </div>
+    <template v-else>
+      <v-btn-toggle
+        v-if="authModes.length > 1"
+        v-model="authMode"
+        mandatory
+        divided
+        variant="outlined"
+        density="comfortable"
+        class="mb-3">
+        <v-btn v-for="mode in authModes" :key="mode.value" :value="mode.value">
+          {{ mode.title }}
+        </v-btn>
+      </v-btn-toggle>
 
-    <template v-if="authMode === 'client-credentials'">
-      <v-row dense class="mb-3">
-        <v-col cols="12" md="6">
-          <v-text-field
-            density="compact"
-            v-model="credential['client-id']"
-            label="Client ID *"
-            placeholder="12345678-1234-1234-1234-123456789abc"
-            hint="Application (client) ID from Entra ID"
-            persistent-hint
-            :error="!credential['client-id']"
-            :rules="[rules.required]"></v-text-field>
-        </v-col>
-        <v-col cols="12" md="6">
-          <v-text-field
-            density="compact"
-            v-model="credential['client-secret']"
-            label="Client secret *"
-            :type="showSecret ? 'text' : 'password'"
-            :append-inner-icon="showSecret ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
-            hint="Stored encrypted; never returned by the API"
-            persistent-hint
-            :error="!credential['client-secret']"
-            :rules="[rules.required]"
-            @click:append-inner="showSecret = !showSecret"></v-text-field>
-        </v-col>
-      </v-row>
-      <v-text-field
-        density="compact"
-        v-model="credential['tenant-id']"
-        label="Tenant ID *"
-        placeholder="87654321-4321-4321-4321-abc987654321"
-        hint="Directory (tenant) ID from Entra ID"
-        persistent-hint
-        :error="!credential['tenant-id']"
-        :rules="[rules.required]"></v-text-field>
+      <template v-if="authMode === 'client-credentials'">
+        <v-row dense class="mb-3">
+          <v-col cols="12" md="6">
+            <v-text-field
+              density="compact"
+              v-model="credential['client-id']"
+              :label="readonly ? 'Client ID' : 'Client ID *'"
+              placeholder="12345678-1234-1234-1234-123456789abc"
+              hint="Application (client) ID from Entra ID"
+              persistent-hint
+              :error="!readonly && !credential['client-id']"
+              :rules="readonly ? [] : [rules.required]"></v-text-field>
+          </v-col>
+          <v-col cols="12" md="6">
+            <v-text-field
+              density="compact"
+              v-model="credential['client-secret']"
+              :label="readonly ? 'Client secret' : 'Client secret *'"
+              :type="showSecret ? 'text' : 'password'"
+              :append-inner-icon="showSecret ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
+              hint="Stored encrypted; never returned by the API"
+              persistent-hint
+              :error="!readonly && !credential['client-secret']"
+              :rules="readonly ? [] : [rules.required]"
+              @click:append-inner="showSecret = !showSecret"></v-text-field>
+          </v-col>
+        </v-row>
+        <v-text-field
+          density="compact"
+          v-model="credential['tenant-id']"
+          :label="readonly ? 'Tenant ID' : 'Tenant ID *'"
+          placeholder="87654321-4321-4321-4321-abc987654321"
+          hint="Directory (tenant) ID from Entra ID"
+          persistent-hint
+          :error="!readonly && !credential['tenant-id']"
+          :rules="readonly ? [] : [rules.required]"></v-text-field>
+      </template>
+
+      <v-alert v-else type="info" variant="tonal" density="compact" class="mb-2">
+        Uses the managed identity configured on the Lakekeeper server. No credentials to enter.
+      </v-alert>
     </template>
-
-    <v-alert v-else type="info" variant="tonal" density="compact" class="mb-2">
-      Uses the managed identity configured on the Lakekeeper server. No credentials to enter.
-    </v-alert>
 
     <!-- 3. What do query engines get? OneLake vends SAS tokens rather than STS and
          has no remote-signing option, so this is one boolean — a switch, matching
@@ -212,6 +217,7 @@
 </template>
 
 <script setup lang="ts">
+import { credentialNote } from '@/common/storageSave';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useVisualStore } from '@/stores/visual';
 
@@ -221,6 +227,9 @@ const props = defineProps<{
   // An existing warehouse cannot move: the backend rejects a profile update that
   // changes the location, so those fields are read-only instead of silently failing.
   lockLocation?: boolean;
+  // Shown, not edited: no required marks or errors, and the credential —
+  // never returned by the API — is summarised instead of offered as empty fields.
+  readonly?: boolean;
 }>();
 
 // The parent needs to know whether anything was edited — to gate "Update
@@ -329,11 +338,13 @@ onMounted(() => {
   }
 
   baseline = JSON.stringify(getData());
+  profileBaseline.value = JSON.stringify(getData()['storage-profile']);
 });
 
 // Dirty is measured against what was seeded, not against "has been typed in", so
 // editing a field and undoing it reports clean again.
 let baseline = '';
+const profileBaseline = ref('');
 watch(
   [profile, credential, layoutType, layoutTabular, layoutNamespace],
   () => {
@@ -382,5 +393,20 @@ const isComplete = computed(() => {
   return true;
 });
 
-defineExpose({ getData, isComplete });
+// The dialog saves a changed profile through a different endpoint than a changed
+// credential, so it asks which half moved.
+const profileChanged = computed(
+  () =>
+    !!profileBaseline.value &&
+    JSON.stringify(getData()['storage-profile']) !== profileBaseline.value,
+);
+
+const readonlyCredentialNote = computed(() =>
+  credentialNote(
+    authMode.value,
+    authModes.value.find((m) => m.value === authMode.value)?.title ?? authMode.value,
+  ),
+);
+
+defineExpose({ getData, isComplete, profileChanged });
 </script>

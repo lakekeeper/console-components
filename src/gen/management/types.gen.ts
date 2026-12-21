@@ -4332,6 +4332,13 @@ export type S3Profile = {
      */
     'allow-alternative-protocols'?: boolean | null;
     /**
+     * Let clients that can write to a table also read and set the tags of its objects, with
+     * vended credentials and with remote signing. Iceberg needs this for `s3.write.tags.*`
+     * and `s3.delete.tags.*`. The identities that Lakekeeper uses for the bucket must allow
+     * tagging too. Cloudflare R2 does not support object tags. Defaults to false.
+     */
+    'allow-object-tagging'?: boolean | null;
+    /**
      * Optional ARN to assume when accessing the bucket from Lakekeeper.
      */
     'assume-role-arn'?: string | null;
