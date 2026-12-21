@@ -242,20 +242,17 @@ export class SqlEngine {
       // DuckDB appends `/v<version>/wasm_<platform>/<name>.duckdb_extension.wasm`
       // to this repo base, which matches the vendored layout under
       // public/duckdb/extensions/ (see vite.config copyDuckDBFiles). The core
-      // build reports v1.5.5, and we vendor v1.5.5 extensions, so the ABI matches;
+      // build reports v2.0.0, and we vendor v2.0.0 extensions, so the ABI matches;
       // allowUnsignedExtensions (below) covers signature validation.
       // NOTE: keep the vendored extension versions in sync with the DuckDB core
       // version whenever @duckdb/duckdb-wasm is bumped, or INSTALL will 404.
       this.bundledExtensionRepo = `${baseUrl}/duckdb/extensions`;
 
+      // The v2.0.0 wasm_threads build cannot load the published httpfs extension.
       const bundles: duckdb.DuckDBBundles = {
-        mvp: {
-          mainModule: `${baseUrl}/duckdb/duckdb-mvp.wasm`,
-          mainWorker: `${baseUrl}/duckdb/duckdb-browser-mvp.worker.js`,
-        },
-        eh: {
-          mainModule: `${baseUrl}/duckdb/duckdb-eh.wasm`,
-          mainWorker: `${baseUrl}/duckdb/duckdb-browser-eh.worker.js`,
+        base: {
+          mainModule: `${baseUrl}/duckdb/duckdb-base.wasm`,
+          mainWorker: `${baseUrl}/duckdb/duckdb-browser-base.worker.js`,
         },
       };
 
@@ -282,7 +279,7 @@ export class SqlEngine {
       // doesn't match the released signed extensions, so signature validation
       // fails ("signature is either missing or invalid"). Since we control the
       // extension binaries, allow unsigned so they load from our repo.
-      await this.db.open({ allowUnsignedExtensions: true });
+      await this.db.open({ allowUnsignedExtensions: true, maximumThreads: 1 });
 
       // 5. Connection pool
       this._pool = new ConnectionPool(this.db, this.config.maxConnections ?? 4);

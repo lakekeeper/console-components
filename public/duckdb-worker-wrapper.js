@@ -7,4 +7,4 @@ const url = new URL(self.location.href);
 const baseUrl = url.origin + url.pathname.substring(0, url.pathname.lastIndexOf('/'));
 
 // Import the actual DuckDB worker
-importScripts(`${baseUrl}/duckdb/duckdb-browser-eh.worker.js`);
+importScripts(`${baseUrl}/duckdb/duckdb-browser-base.worker.js`);

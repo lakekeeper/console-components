@@ -4,15 +4,7 @@ import dts from 'vite-plugin-dts';
 import { resolve } from 'path';
 import { existsSync, mkdirSync, copyFileSync, cpSync, rmSync } from 'fs';
 
-const duckdbFiles = [
-  'duckdb-browser-coi.pthread.worker.js',
-  'duckdb-browser-coi.worker.js',
-  'duckdb-browser-eh.worker.js',
-  'duckdb-browser-mvp.worker.js',
-  'duckdb-coi.wasm',
-  'duckdb-eh.wasm',
-  'duckdb-mvp.wasm',
-];
+const duckdbFiles = ['duckdb-browser-base.worker.js', 'duckdb-base.wasm'];
 
 // Copy DuckDB WASM files from @duckdb/duckdb-wasm npm package into public/duckdb/
 // so Vite includes them in dist/ output. This avoids committing ~100MB of binaries to git.
@@ -32,13 +24,15 @@ function copyDuckDBFiles() {
         throw new Error(`Missing DuckDB WASM files in ${srcDir}:\n  - ${missing.join('\n  - ')}`);
       }
 
+      // Drop obsolete worker bundles and stale extension versions together.
+      rmSync(destDir, { recursive: true, force: true });
       mkdirSync(destDir, { recursive: true });
       duckdbFiles.forEach((file) => {
         copyFileSync(resolve(srcDir, file), resolve(destDir, file));
       });
       console.log('Copied DuckDB WASM files from @duckdb/duckdb-wasm');
 
-      // Vendor the DuckDB extensions (iceberg/httpfs/avro, both wasm variants) so
+      // Vendor the DuckDB extensions so
       // SQL installs them from our own origin instead of extensions.duckdb.org —
       // works airgapped/offline. Downloaded at build time (and cached) by
       // scripts/download-duckdb-extensions.mjs (wired to prebuild/predev),
@@ -50,11 +44,7 @@ function copyDuckDBFiles() {
             `(prebuild/predev normally do this). Without them SQL cannot load extensions offline.`,
         );
       }
-      // Replace the generated mirror so versions pruned from the download cache
-      // cannot survive in public/ and be copied back into dist/ on the next build.
-      const extDest = resolve(destDir, 'extensions');
-      rmSync(extDest, { recursive: true, force: true });
-      cpSync(extSrc, extDest, { recursive: true });
+      cpSync(extSrc, resolve(destDir, 'extensions'), { recursive: true });
       console.log('Copied DuckDB extensions (including azure_wasm)');
     },
   };
