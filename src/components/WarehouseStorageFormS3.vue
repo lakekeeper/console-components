@@ -464,6 +464,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useVisualStore } from '@/stores/visual';
 import { credentialNote, CREDENTIAL_MISSING, NO_CREDENTIAL } from '@/common/storageSave';
+import { S3_REGIONS } from '@/common/storageRegions';
 
 export type S3Flavor = 'aws' | 'cloudflare-r2' | 'aliyun-oss' | 's3-compat';
 
@@ -779,19 +780,5 @@ watch(
   { deep: true },
 );
 
-const regions = [
-  'us-east-1',
-  'us-east-2',
-  'us-west-1',
-  'us-west-2',
-  'eu-central-1',
-  'eu-west-1',
-  'eu-west-2',
-  'eu-north-1',
-  'ap-south-1',
-  'ap-southeast-1',
-  'ap-southeast-2',
-  'ap-northeast-1',
-  'sa-east-1',
-];
+const regions = S3_REGIONS;
 </script>

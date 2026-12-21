@@ -17,7 +17,8 @@
 
       <!-- Both entries below show and edit what was read; a refused read leaves
            them nothing but defaults, so they are not offered. -->
-      <v-list-subheader v-if="readable" class="text-uppercase">General</v-list-subheader>
+      <!-- No group headings: three entries with icons and subtitles read on
+           their own. The app's entries follow after a divider. -->
       <!-- One entry covers the whole warehouse: name, retention, format policy,
            protection, credentials and profile — each pane saves for itself. On
            an admin-managed warehouse it still opens: the deletion profile and

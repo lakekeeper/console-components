@@ -10,6 +10,7 @@
            format policy, protection, credentials and profile. -->
       <v-list-item v-else prepend-icon="mdi-cog-outline" v-bind="activatorProps">
         <v-list-item-title>Warehouse settings</v-list-item-title>
+        <v-list-item-subtitle>Name, storage, protection</v-list-item-subtitle>
       </v-list-item>
     </template>
 
@@ -365,6 +366,21 @@
                 </div>
 
                 <div v-show="isProviderPane">
+                  <!-- The storage can be filled in first; only creating needs the
+                       name, so say so here rather than block the inputs. -->
+                  <v-alert
+                    v-if="isCreateFlow && nameMissingHint"
+                    type="info"
+                    variant="tonal"
+                    density="compact"
+                    class="mb-4">
+                    {{ nameMissingHint }}
+                    <template #append>
+                      <v-btn size="small" variant="text" @click="pane = 'SETTINGS'">
+                        Go to Settings
+                      </v-btn>
+                    </template>
+                  </v-alert>
                   <v-alert
                     v-if="deniedStorage"
                     type="info"
@@ -506,33 +522,41 @@
           {{ verifySummary.text }}
         </v-chip>
         <v-spacer></v-spacer>
-        <v-btn
-          size="small"
-          variant="outlined"
-          prepend-icon="mdi-download"
-          :disabled="!canSubmit"
-          @click="downloadConfig">
-          Download config
-        </v-btn>
-        <v-btn
-          size="small"
-          variant="outlined"
-          color="secondary"
-          prepend-icon="mdi-shield-search"
-          :loading="validationLoading"
-          :disabled="!canSubmit"
-          @click="runVerify">
-          Verify
-        </v-btn>
-        <v-btn
-          size="small"
-          color="primary"
-          :variant="canSubmit ? 'flat' : 'outlined'"
-          :disabled="!canSubmit"
-          :loading="validationLoading"
-          @click="verifyAndCreate">
-          Verify &amp; Create
-        </v-btn>
+        <!-- Disabled without a usable name: the tooltip says why, on a wrapper
+             because a disabled button reports no hover. -->
+        <v-tooltip location="top" :disabled="!nameMissingHint" :text="nameMissingHint">
+          <template #activator="{ props: tip }">
+            <span v-bind="tip" class="d-inline-flex ga-2">
+              <v-btn
+                size="small"
+                variant="outlined"
+                prepend-icon="mdi-download"
+                :disabled="!canSubmit"
+                @click="downloadConfig">
+                Download config
+              </v-btn>
+              <v-btn
+                size="small"
+                variant="outlined"
+                color="secondary"
+                prepend-icon="mdi-shield-search"
+                :loading="validationLoading"
+                :disabled="!canSubmit"
+                @click="runVerify">
+                Verify
+              </v-btn>
+              <v-btn
+                size="small"
+                color="primary"
+                :variant="canSubmit ? 'flat' : 'outlined'"
+                :disabled="!canSubmit"
+                :loading="validationLoading"
+                @click="verifyAndCreate">
+                Verify &amp; Create
+              </v-btn>
+            </span>
+          </template>
+        </v-tooltip>
       </v-card-actions>
       <!-- The settings flow's actions sit here beside Close, as in the create
            flow — but each still fires its own request against its own endpoint,
@@ -661,7 +685,7 @@
 </template>
 
 <script lang="ts" setup>
-import { reactive, ref, watch, computed, inject, onMounted, nextTick } from 'vue';
+import { reactive, ref, watch, computed, onMounted, nextTick } from 'vue';
 import type { Ref } from 'vue';
 import { useFunctions, handleError } from '../plugins/functions';
 import { useVisualStore } from '../stores/visual';
@@ -672,11 +696,6 @@ import WarehouseStorageFormOneLake from './WarehouseStorageFormOneLake.vue';
 import WarehouseStorageFormStackit from './WarehouseStorageFormStackit.vue';
 import WarehouseValidationReport from './WarehouseValidationReport.vue';
 import ComputeConnectPanel from './ComputeConnectPanel.vue';
-import cfIcon from '@/assets/cf.svg';
-import oneLakeIcon from '@/assets/onelake.png';
-import aliyunIcon from '@/assets/aliyun.svg';
-import stackitLightIcon from '@/assets/stackit-mark.svg';
-import stackitDarkIcon from '@/assets/stackit-mark-dark.svg';
 
 import {
   CreateWarehouseRequest,
@@ -691,7 +710,7 @@ import {
 } from '../gen/management/types.gen';
 import { Intent, ObjectType } from '../common/enums';
 import { WarehousObject } from '@/common/interfaces';
-import { applyStorageProviderPreferences } from '../common/storageProviderOrder';
+import { useOfferedStorageProviders, useStorageProviders } from '@/composables/useStorageProviders';
 import { CREDENTIAL_MISSING, NO_CREDENTIAL, storageSaveRoute } from '@/common/storageSave';
 import { useUserStore } from '../stores/user';
 import { useMenuBoundary } from '@/composables/useMenuBoundary';
@@ -703,19 +722,6 @@ useMenuBoundary();
 const visual = useVisualStore();
 const userStore = useUserStore();
 
-// Deployment hints for the provider rail. Only the enterprise app injects these
-// (from LAKEKEEPER__UI__STORAGE_PROVIDERS_ORDER / _HIDDEN), so they are absent
-// — and the rail is unchanged — in the OSS console.
-const appConfig = inject<{
-  edition?: string;
-  storageProvidersOrder?: string;
-  storageProvidersHidden?: string;
-} | null>('appConfig', null);
-const storageProviderHints = computed(() =>
-  appConfig?.edition === 'enterprise'
-    ? { order: appConfig.storageProvidersOrder, hidden: appConfig.storageProvidersHidden }
-    : {},
-);
 // Managed-by can only be changed by instance admins (lakekeeper#1828).
 const isInstanceAdmin = computed(() => userStore.isInstanceAdmin === true);
 const projectId = computed(() => {
@@ -1347,24 +1353,10 @@ const storageFormRef = ref<{
   profileChanged?: boolean;
 } | null>(null);
 
-// The rail slot is 20x20, so this is the square mark rather than the wordmark. It
-// is ink-on-transparent, so it needs the light/dark pair the other themed logos
-// use — which is the only reason the rail entries are computed.
-const stackitIcon = computed(() => (visual.themeLight ? stackitLightIcon : stackitDarkIcon));
-
-// Every supported provider stays individually visible — the four s3 flavours are
-// one component under the hood, but collapsing them in the UI would hide half the
-// providers Lakekeeper actually supports.
-const storageProviders = computed(() => [
-  { value: 'S3', title: 'AWS S3', icon: 'mdi-aws', color: 'orange' },
-  { value: 'STACKIT', title: 'STACKIT', img: stackitIcon.value },
-  { value: 'AZURE', title: 'Azure ADLS', icon: 'mdi-microsoft-azure', color: 'primary' },
-  { value: 'ONELAKE', title: 'OneLake', img: oneLakeIcon },
-  { value: 'S3_COMPAT', title: 'S3 Compatible', icon: 'mdi-bucket-outline', color: 'primary' },
-  { value: 'GCS', title: 'Google Cloud', icon: 'mdi-google-cloud', color: 'info' },
-  { value: 'R2', title: 'Cloudflare R2', img: cfIcon },
-  { value: 'ALIYUN_OSS', title: 'Alibaba OSS', img: aliyunIcon },
-]);
+// The provider catalogue and the deployment's order/hidden hints are shared with
+// every other storage rail (useStorageProviders), so they all look alike.
+const storageProviders = useStorageProviders();
+const offeredProviders = useOfferedStorageProviders(storageProviders);
 
 // An existing warehouse cannot change storage type, so only its own provider is
 // offered; the create flow advertises all of them, reordered and filtered by the
@@ -1375,11 +1367,7 @@ const visibleProviders = computed(() => {
   if (!isCreateFlow.value) {
     return storageProviders.value.filter((p) => p.value === storageCredentialType.value);
   }
-  const preferred = applyStorageProviderPreferences(
-    storageProviders.value,
-    storageProviderHints.value.order,
-    storageProviderHints.value.hidden,
-  );
+  const preferred = [...offeredProviders.value];
   // Importing a warehouse config selects whichever provider the file describes,
   // which may be one the deployment hides. Its form is then on screen, so it
   // belongs in the rail too — otherwise the pane has no entry marked beside it
@@ -1610,6 +1598,16 @@ function downloadConfig() {
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }
+
+// Why the create flow cannot create yet, when it is the name. Empty when it can.
+const nameMissingHint = computed(() => {
+  const name = warehouseName.value.trim();
+  if (!name) return 'Give the warehouse a name under Settings before you create it.';
+  if (name.includes('/')) return 'The warehouse name cannot contain “/”. Change it under Settings.';
+  if (nameTaken.value)
+    return 'A warehouse with this name already exists. Choose another under Settings.';
+  return '';
+});
 
 const canSubmit = computed(
   () =>
