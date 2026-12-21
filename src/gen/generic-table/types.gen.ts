@@ -177,7 +177,16 @@ export type DropGenericTableData = {
         namespace: string;
         table: string;
     };
-    query?: never;
+    query?: {
+        /**
+         * If true, delete all files under the location of the generic table. In a warehouse with soft deletion, they are deleted when the soft deletion expires. Defaults to `true`.
+         */
+        purgeRequested?: boolean;
+        /**
+         * If true, drop the generic table even if it is protected. In a warehouse with soft deletion, the generic table is also deleted at once, which needs permission to change the soft-deletion settings of the warehouse. Defaults to `false`.
+         */
+        force?: boolean;
+    };
     url: '/lakekeeper/v1/{prefix}/namespaces/{namespace}/generic-tables/{table}';
 };
 

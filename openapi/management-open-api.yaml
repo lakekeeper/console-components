@@ -35,8 +35,22 @@ paths:
         - Mixing different resource types in a single batch
         - Optional error-on-not-found behavior (default: treat missing resources as denied)
 
+        Some actions name a namespace in a path: the destination of a table, view or
+        generic-table move, and the `source` of `accept_moved_namespace` and
+        `accept_moved_tabular`. A namespace move's destination is the new path of the moved
+        namespace; for it, the parent of that path is looked up, and a destination at the
+        warehouse root names no namespace. When the namespace that a path names does not
+        exist, the check answers `false`. With `error-on-not-found`, the whole batch fails with
+        404, as it does for a missing object of a check. When the namespace exists but the
+        caller may not see it, the check answers `false`, with or without `error-on-not-found`.
+        So without `error-on-not-found`, a check does not tell the caller whether a namespace
+        it may not see exists. Whether the namespace may be seen is decided for the caller, not
+        for the identity the check is for: the caller needs no right to inspect that identity's
+        permissions on the namespace, and the answer does not depend on whether that identity
+        may see the namespace.
+
         Each check in the request can optionally override the identity being checked.
-        If no identity is specified, the current user's identity is used.
+        If no identity is specified, the caller's identity is used.
       operationId: batch_check_actions
       parameters:
         - name: x-project-id
@@ -171,10 +185,8 @@ paths:
     get:
       tags:
         - grant
-      summary: List Grants [Preview]
+      summary: List Grants
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Lists everything one principal holds across the project — "what does this
         principal have here". Exactly one of `principalUser` or `principalRole` is
         **required**; a request naming neither is refused with `MissingGrantPrincipal`
@@ -266,10 +278,8 @@ paths:
     get:
       tags:
         - grant
-      summary: Get Available Privileges [Preview]
+      summary: Get Available Privileges
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Lists the privileges that may be granted, per resource type. The vocabulary
         belongs to the configured authorizer, so it differs between deployments and a
         name this server does not know is rejected — fetch it rather than hard-coding it.
@@ -1788,10 +1798,8 @@ paths:
     get:
       tags:
         - grant
-      summary: List Project Grants [Preview]
+      summary: List Project Grants
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Lists the grants held on the project named by `x-project-id`, or the default
         project. Grants on resources inside the project are not included — use those
         resources' own endpoints, or `GET /grants` for one principal's across the whole
@@ -1863,10 +1871,8 @@ paths:
     post:
       tags:
         - grant
-      summary: Apply Project Grants [Preview]
+      summary: Apply Project Grants
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Creates the grants in `writes` and removes those in `deletes`, atomically.
         Idempotent. Success is `204` with no body: whether an entry was already in
         the requested state is not reported.
@@ -1905,10 +1911,8 @@ paths:
     get:
       tags:
         - grant
-      summary: Get Grantable Privileges on a project [Preview]
+      summary: Get Grantable Privileges on a project
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Every privilege this project publishes, each marked with whether the caller may
         administer it here. Not filtered: a picker needs to show the ones it
         cannot offer, not omit them. Pass `principalUser` or `principalRole` to ask on
@@ -2109,7 +2113,13 @@ paths:
       tags:
         - tasks
       summary: Control a set of Project-level tasks by their IDs (e.g., cancel, request stop, run now)
-      description: Accepts at most 100 task IDs in one request.
+      description: |-
+        Accepts at most 100 task IDs in one request. A `run-at` that would move a task to a later
+        time in the future fails with `400 TaskCannotBeMovedLater` if the task's queue has no
+        schedule endpoint or is not known to this server, and otherwise with
+        `400 ScheduledForTooFarInFuture` if the time is more than 365 days in the future. With
+        either error, no task of the request moves. If several tasks are refused, the error names
+        the first of them in `task-ids`.
       operationId: control_project_tasks
       parameters:
         - name: x-project-id
@@ -3066,10 +3076,8 @@ paths:
     get:
       tags:
         - grant
-      summary: List Server Grants [Preview]
+      summary: List Server Grants
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Lists the grants held on the server itself. Server grants belong to no project,
         so they are the one level the project-scoped listing does not report.
 
@@ -3131,10 +3139,8 @@ paths:
     post:
       tags:
         - grant
-      summary: Apply Server Grants [Preview]
+      summary: Apply Server Grants
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Creates the grants in `writes` and removes those in `deletes`, atomically.
         Idempotent. Success is `204` with no body: whether an entry was already in
         the requested state is not reported.
@@ -3168,10 +3174,8 @@ paths:
     get:
       tags:
         - grant
-      summary: Get Grantable Privileges on a server [Preview]
+      summary: Get Grantable Privileges on a server
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Every privilege this server publishes, each marked with whether the caller may
         administer it here. Not filtered: a picker needs to show the ones it
         cannot offer, not omit them. Pass `principalUser` or `principalRole` to ask on
@@ -3609,10 +3613,8 @@ paths:
     get:
       tags:
         - grant
-      summary: List Tag Grants [Preview]
+      summary: List Tag Grants
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Lists the grants held on this tag definition — who may apply it, and who may
         manage it. Distinct from the grants on the objects the tag is attached to.
 
@@ -3689,10 +3691,8 @@ paths:
     post:
       tags:
         - grant
-      summary: Apply Tag Grants [Preview]
+      summary: Apply Tag Grants
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Creates the grants in `writes` and removes those in `deletes`, atomically.
         Idempotent. Success is `204` with no body: whether an entry was already in
         the requested state is not reported.
@@ -3738,10 +3738,8 @@ paths:
     get:
       tags:
         - grant
-      summary: Get Grantable Privileges on a tag definition [Preview]
+      summary: Get Grantable Privileges on a tag definition
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Every privilege this tag definition publishes, each marked with whether the caller may
         administer it here. Not filtered: a picker needs to show the ones it
         cannot offer, not omit them. Pass `principalUser` or `principalRole` to ask on
@@ -4601,10 +4599,8 @@ paths:
     get:
       tags:
         - grant
-      summary: List Generic Table Grants [Preview]
+      summary: List Generic Table Grants
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Lists the grants held directly on this generic table. Grants do not inherit.
 
         Supply `principalUser` or `principalRole` to narrow to one principal. Narrowing to
@@ -4687,10 +4683,8 @@ paths:
     post:
       tags:
         - grant
-      summary: Apply Generic Table Grants [Preview]
+      summary: Apply Generic Table Grants
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Creates the grants in `writes` and removes those in `deletes`, atomically.
         Idempotent. Success is `204` with no body: whether an entry was already in
         the requested state is not reported.
@@ -4743,10 +4737,8 @@ paths:
     get:
       tags:
         - grant
-      summary: Get Grantable Privileges on a generic table [Preview]
+      summary: Get Grantable Privileges on a generic table
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Every privilege this generic table publishes, each marked with whether the caller may
         administer it here. Not filtered: a picker needs to show the ones it
         cannot offer, not omit them. Pass `principalUser` or `principalRole` to ask on
@@ -5042,10 +5034,8 @@ paths:
     get:
       tags:
         - grant
-      summary: List Warehouse Grants [Preview]
+      summary: List Warehouse Grants
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Lists the grants held directly on this warehouse. Grants do not inherit: a
         grant held by a role belongs to that role, and a grant on an ancestor belongs
         to the ancestor. Use the action-check endpoints to ask what a principal may
@@ -5124,10 +5114,8 @@ paths:
     post:
       tags:
         - grant
-      summary: Apply Warehouse Grants [Preview]
+      summary: Apply Warehouse Grants
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Creates the grants in `writes` and removes those in `deletes`, atomically.
         Idempotent: granting twice creates one grant, revoking a grant that is not
         held is not an error. Which privileges are legal differs between authorizers.
@@ -5177,10 +5165,8 @@ paths:
     get:
       tags:
         - grant
-      summary: Get Grantable Privileges on a warehouse [Preview]
+      summary: Get Grantable Privileges on a warehouse
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Every privilege this warehouse publishes, each marked with whether the caller may
         administer it here. Not filtered: a picker needs to show the ones it
         cannot offer, not omit them. Pass `principalUser` or `principalRole` to ask on
@@ -5241,10 +5227,8 @@ paths:
     get:
       tags:
         - grant
-      summary: List Warehouse Subtree Grants [Preview]
+      summary: List Warehouse Subtree Grants
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Lists the grants held on this warehouse, on every namespace in it, and on every
         table, view and generic table in those. A subtree contains its root, so the
         warehouse's own grants are part of the answer; pass `includeRootLevel=false` to
@@ -5380,10 +5364,8 @@ paths:
     post:
       tags:
         - grant
-      summary: Revoke Warehouse Subtree Grants [Preview]
+      summary: Revoke Warehouse Subtree Grants
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Removes the matching grants held anywhere under this warehouse, up to `limit` per
         call, with the same loop and the same guarantees as the namespace-rooted revoke.
 
@@ -5535,10 +5517,8 @@ paths:
     get:
       tags:
         - grant
-      summary: List Namespace Grants [Preview]
+      summary: List Namespace Grants
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Lists the grants held directly on this namespace. Grants do not inherit, in
         either direction: a child namespace's grants are its own.
 
@@ -5622,10 +5602,8 @@ paths:
     post:
       tags:
         - grant
-      summary: Apply Namespace Grants [Preview]
+      summary: Apply Namespace Grants
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Creates the grants in `writes` and removes those in `deletes`, atomically.
         Idempotent. Success is `204` with no body: whether an entry was already in
         the requested state is not reported.
@@ -5678,10 +5656,8 @@ paths:
     get:
       tags:
         - grant
-      summary: Get Grantable Privileges on a namespace [Preview]
+      summary: Get Grantable Privileges on a namespace
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Every privilege this namespace publishes, each marked with whether the caller may
         administer it here. Not filtered: a picker needs to show the ones it
         cannot offer, not omit them. Pass `principalUser` or `principalRole` to ask on
@@ -5748,10 +5724,8 @@ paths:
     get:
       tags:
         - grant
-      summary: List Namespace Subtree Grants [Preview]
+      summary: List Namespace Subtree Grants
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Lists the grants held on this namespace, on every namespace beneath it, and on
         every table, view and generic table inside those — the whole subtree in one
         paginated answer, instead of one request per resource. A subtree contains its
@@ -5917,10 +5891,8 @@ paths:
     post:
       tags:
         - grant
-      summary: Revoke Namespace Subtree Grants [Preview]
+      summary: Revoke Namespace Subtree Grants
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Removes the matching grants held anywhere under this namespace, up to `limit` per
         call. A subtree contains its root, so this namespace's own grants go too; pass
         `include-root-level: false` to keep them and clear only what lies beneath. Send
@@ -6036,6 +6008,15 @@ paths:
 
         A destination equal to the namespace's current path is a no-op and returns 200, so a
         retried request cannot fail with a spurious conflict.
+
+        If another namespace of the same name replaces the destination parent, or the parent's
+        name changes only in upper and lower case, while the move is checked, the move fails
+        with 409 `DestinationNamespaceChanged` and the namespace stays where it was. If another
+        request moves or renames the namespace while the move is checked, the move fails with
+        409 `NamespacePathChanged` and the namespace stays where that request put it. Both can
+        be retried. If that request moved the namespace to exactly this destination, this move
+        changes nothing and returns 200. Either conflict can also happen when such a change was
+        made shortly before this request and the server does not see it yet.
       operationId: move_namespace
       parameters:
         - name: warehouse_id
@@ -6632,6 +6613,99 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/IcebergErrorResponse'
+  /management/v1/warehouse/{warehouse_id}/table-health:
+    get:
+      tags:
+        - warehouse
+      summary: List Table Health
+      description: |-
+        Returns the health of the measured Iceberg tables in the warehouse: measurements, highest
+        finding severity and number of findings. Tables that were never measured are not in the
+        list. A table that cannot be measured has no severity and ranks last among the tables with
+        `warning`. Requires `list_table_health` on the warehouse. Without `list_everything` on the
+        warehouse, the list has only the tables with `get_health`.
+      operationId: list_table_health
+      parameters:
+        - name: warehouse_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: orderBy
+          in: query
+          description: 'Sort order. Default: `severity`'
+          required: false
+          schema:
+            $ref: '#/components/schemas/TableHealthOrderBy'
+        - name: includeSoftDeleted
+          in: query
+          description: 'Include soft-deleted tables. Default: false'
+          required: false
+          schema:
+            type: boolean
+        - name: pageToken
+          in: query
+          description: Next page token
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+        - name: pageSize
+          in: query
+          description: |-
+            Signals an upper bound of the number of results that a client will receive.
+            Default: 100
+          required: false
+          schema:
+            type:
+              - integer
+              - 'null'
+            format: int64
+      responses:
+        '200':
+          description: Health of the tables in the warehouse
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListTableHealthResponse'
+        4XX:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IcebergErrorResponse'
+  /management/v1/warehouse/{warehouse_id}/table-health/totals:
+    get:
+      tags:
+        - warehouse
+      summary: Get Warehouse Health Totals
+      description: |-
+        Returns the measurements of all Iceberg tables in the warehouse, summed, including
+        soft-deleted tables, the number of tables without a value, and the measurement versions in
+        use. Requires `get_table_health_totals` and `list_everything` on the warehouse.
+      operationId: get_warehouse_health_totals
+      parameters:
+        - name: warehouse_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Health totals of the warehouse
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetTableHealthTotalsResponse'
+        4XX:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IcebergErrorResponse'
   /management/v1/warehouse/{warehouse_id}/table/{table_id}/actions:
     get:
       tags:
@@ -6908,10 +6982,8 @@ paths:
     get:
       tags:
         - grant
-      summary: List Table Grants [Preview]
+      summary: List Table Grants
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Lists the grants held directly on this table. Grants do not inherit — a grant on
         the containing namespace or warehouse belongs to that resource, not to the table.
         A table in the recycle bin still reports its grants, because an undrop restores
@@ -6997,10 +7069,8 @@ paths:
     post:
       tags:
         - grant
-      summary: Apply Table Grants [Preview]
+      summary: Apply Table Grants
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Creates the grants in `writes` and removes those in `deletes`, atomically.
         Idempotent. Success is `204` with no body: whether an entry was already in
         the requested state is not reported.
@@ -7053,10 +7123,8 @@ paths:
     get:
       tags:
         - grant
-      summary: Get Grantable Privileges on a table [Preview]
+      summary: Get Grantable Privileges on a table
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Every privilege this table publishes, each marked with whether the caller may
         administer it here. Not filtered: a picker needs to show the ones it
         cannot offer, not omit them. Pass `principalUser` or `principalRole` to ask on
@@ -7113,6 +7181,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ResourceGrantablePrivilegesResponse'
+        4XX:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IcebergErrorResponse'
+  /management/v1/warehouse/{warehouse_id}/table/{table_id}/health:
+    get:
+      tags:
+        - warehouse
+      summary: Get Table Health
+      description: |-
+        Returns the measurements and findings of a table. A table without a result yet has the
+        status `not-measured`. The table's `table_health` task is included if the current user may
+        see the table's tasks. Requires `get_health` on the table.
+      operationId: get_table_health
+      parameters:
+        - name: warehouse_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: table_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Health of the table
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetTableHealthResponse'
         4XX:
           description: ''
           content:
@@ -7547,6 +7651,133 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/IcebergErrorResponse'
+  /management/v1/warehouse/{warehouse_id}/task-queue/table_health/config:
+    get:
+      tags:
+        - tasks
+      summary: Get the configuration for a Task Queue.
+      description: These configurations are global per warehouse and shared across all instances of this kind of task.
+      operationId: get_task_queue_config_table_health
+      parameters:
+        - name: warehouse_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: ''
+          headers:
+            x-request-id:
+              schema:
+                type: string
+              description: Request identifier, add this to your bug reports. The `x-request-id` the client sent, whatever its form, or one generated for the request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetTableHealthQueueConfig'
+        '404':
+          description: This server has no queue of this name (`QueueNotFound`), or the warehouse does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IcebergErrorResponse'
+        4XX:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IcebergErrorResponse'
+    post:
+      tags:
+        - tasks
+      summary: Set the configuration for a Task Queue.
+      description: These configurations are global per warehouse and shared across all instances of this kind of task.
+      operationId: set_task_queue_config_table_health
+      parameters:
+        - name: warehouse_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetTableHealthQueueConfig'
+        required: true
+      responses:
+        '204':
+          description: Task queue config set successfully
+        4XX:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IcebergErrorResponse'
+  /management/v1/warehouse/{warehouse_id}/task-queue/table_health/schedule:
+    post:
+      tags:
+        - tasks
+      summary: Schedule a task for an entity.
+      description: |-
+        Pre-checks run against the warehouse config and target entity
+        properties before the task is enqueued. A failure surfaces as `400`
+        with a specific error code (see the operator guide for the full set
+        of pre-check codes).
+
+        When a task is already active for the same (warehouse, entity,
+        queue) triple, the call returns `409 TaskAlreadyActive` with the
+        existing `task-id` in the body — chain to `POST /task/control`
+        with `run-now` or `run-at` to retime it without an extra
+        `task/list` round-trip.
+      operationId: schedule_task_table_health
+      parameters:
+        - name: warehouse_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleTableHealthTaskRequest'
+        required: true
+      responses:
+        '200':
+          description: Task scheduled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleTaskResponse'
+        '400':
+          description: Pre-check failed (e.g. scheduling disabled at the warehouse, entity opted out, unsupported entity type) or the request violates a shape limit (e.g. scheduled-for too far in the future).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IcebergErrorResponse'
+        '404':
+          description: Target entity not found in this warehouse.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IcebergErrorResponse'
+        '409':
+          description: A task is already active for this (warehouse, entity, queue). The error message includes the existing task-id; retime or cancel via POST /task/control.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IcebergErrorResponse'
+        4XX:
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IcebergErrorResponse'
   /management/v1/warehouse/{warehouse_id}/task-queue/tabular_purge/config:
     get:
       tags:
@@ -7661,7 +7892,13 @@ paths:
       tags:
         - tasks
       summary: Control a set of tasks by their IDs (e.g., cancel, request stop, run now)
-      description: Accepts at most 100 task IDs in one request.
+      description: |-
+        Accepts at most 100 task IDs in one request. A `run-at` that would move a task to a later
+        time in the future fails with `400 TaskCannotBeMovedLater` if the task's queue has no
+        schedule endpoint or is not known to this server, and otherwise with
+        `400 ScheduledForTooFarInFuture` if the time is more than 365 days in the future. With
+        either error, no task of the request moves. If several tasks are refused, the error names
+        the first of them in `task-ids`.
       operationId: control_tasks
       parameters:
         - name: warehouse_id
@@ -7770,10 +8007,8 @@ paths:
     get:
       tags:
         - grant
-      summary: List View Grants [Preview]
+      summary: List View Grants
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Lists the grants held directly on this view. Grants do not inherit.
 
         Supply `principalUser` or `principalRole` to narrow to one principal. Narrowing to
@@ -7856,10 +8091,8 @@ paths:
     post:
       tags:
         - grant
-      summary: Apply View Grants [Preview]
+      summary: Apply View Grants
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Creates the grants in `writes` and removes those in `deletes`, atomically.
         Idempotent. Success is `204` with no body: whether an entry was already in
         the requested state is not reported.
@@ -7912,10 +8145,8 @@ paths:
     get:
       tags:
         - grant
-      summary: Get Grantable Privileges on a view [Preview]
+      summary: Get Grantable Privileges on a view
       description: |-
-        This API may change in a backward-incompatible way in a future release.
-
         Every privilege this view publishes, each marked with whether the caller may
         administer it here. Not filtered: a picker needs to show the ones it
         cannot offer, not omit them. Pass `principalUser` or `principalRole` to ask on
@@ -8886,6 +9117,11 @@ components:
         Run the task at the specified time, moving the `scheduled_for` time to the provided timestamp.
         Affects only tasks in `Scheduled` or `Stopping` state.
         Timestamps must be in RFC 3339 format.
+        A `run-at` that would move a task to a later time in the future fails with
+        `400 TaskCannotBeMovedLater` if the task's queue has no schedule endpoint or is not known to
+        this server, and otherwise with `400 ScheduledForTooFarInFuture` if the time is more than
+        365 days in the future. No task of the request moves then. If several tasks are refused,
+        the error names the first of them in `task-ids`.
       required:
         - scheduled-for
         - action-type
@@ -10069,6 +10305,14 @@ components:
       required:
         - queue-config
       properties:
+        effective-config:
+          $ref: '#/components/schemas/PurgeQueueConfig'
+          description: |-
+            The config in force: the values the queue runs with. Each value the saved config leaves
+            out is filled in, and a saved value the queue does not accept is replaced by the one it
+            uses. `queue-config` holds what was saved. Left out when the queue cannot read the saved
+            config. Do not save it as the config: that would save every filled-in value, and later
+            changes to the defaults would not apply.
         max-seconds-since-last-heartbeat:
           type:
             - integer
@@ -10117,6 +10361,14 @@ components:
       required:
         - queue-config
       properties:
+        effective-config:
+          $ref: '#/components/schemas/SoftDeletionQueueConfig'
+          description: |-
+            The config in force: the values the queue runs with. Each value the saved config leaves
+            out is filled in, and a saved value the queue does not accept is replaced by the one it
+            uses. `queue-config` holds what was saved. Left out when the queue cannot read the saved
+            config. Do not save it as the config: that would save every filled-in value, and later
+            changes to the defaults would not apply.
         max-seconds-since-last-heartbeat:
           type:
             - integer
@@ -10142,6 +10394,190 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TableAssignment'
+    GetTableHealthQueueConfig:
+      type: object
+      required:
+        - queue-config
+      properties:
+        effective-config:
+          $ref: '#/components/schemas/TableHealthQueueConfig'
+          description: |-
+            The config in force: the values the queue runs with. Each value the saved config leaves
+            out is filled in, and a saved value the queue does not accept is replaced by the one it
+            uses. `queue-config` holds what was saved. Left out when the queue cannot read the saved
+            config. Do not save it as the config: that would save every filled-in value, and later
+            changes to the defaults would not apply.
+        max-seconds-since-last-heartbeat:
+          type:
+            - integer
+            - 'null'
+          format: int64
+        queue-config:
+          $ref: '#/components/schemas/TableHealthQueueConfig'
+    GetTableHealthResponse:
+      type: object
+      required:
+        - table-id
+        - namespace
+        - name
+        - status
+        - finding-count
+        - findings
+      properties:
+        finding-count:
+          type: integer
+          format: int32
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/TableHealthFinding'
+        live-data-bytes:
+          type:
+            - integer
+            - 'null'
+          format: int64
+          description: Bytes of the data files of the current snapshot. Set if `status` is `measured`.
+        live-delete-bytes:
+          type:
+            - integer
+            - 'null'
+          format: int64
+          description: Bytes of the delete files of the current snapshot. Set if `status` is `measured`.
+        live-metadata-bytes:
+          type:
+            - integer
+            - 'null'
+          format: int64
+          description: Bytes of the metadata files of the current snapshot. Set if `status` is `measured`.
+        manifests-read:
+          type:
+            - integer
+            - 'null'
+          format: int64
+          description: Number of manifests read. Set if `status` is `measured`.
+        max-severity:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/TableHealthFindingSeverity'
+              description: |-
+                Highest severity of the table's findings. Not set if the table has no findings, or if
+                `status` is not `measured`.
+        measured-at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: End of the last run. Not set if `status` is `not-measured`.
+        measurement-version:
+          type:
+            - integer
+            - 'null'
+          format: int32
+          description: |-
+            Version of the measurement code that produced these values. Not set if `status` is
+            `not-measured`.
+        metadata-location:
+          type:
+            - string
+            - 'null'
+          description: Metadata file that was measured
+        name:
+          type: string
+          description: Name of the table
+        namespace:
+          type: array
+          items:
+            type: string
+          description: Namespace parts of the table
+        next-not-before:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: Earliest time of the next run. Not set if `status` is `not-measured`.
+        not-measurable-reason:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/TableHealthNotMeasurableReason'
+              description: Set if `status` is `not-measurable`
+        scan-duration-ms:
+          type:
+            - integer
+            - 'null'
+          format: int64
+          description: Duration of the last run
+        snapshot-id:
+          type:
+            - integer
+            - 'null'
+          format: int64
+          description: |-
+            Current snapshot that was measured. Not set for a table without a snapshot or a table
+            that cannot be measured.
+        status:
+          $ref: '#/components/schemas/TableHealthStatus'
+        table-id:
+          type: string
+          format: uuid
+        task:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/TableHealthTask'
+              description: Only set if the caller may see the table's tasks
+    GetTableHealthTotalsResponse:
+      type: object
+      description: Health totals of the Iceberg tables of a warehouse. Sums include soft-deleted tables.
+      required:
+        - tables
+        - tables-measured
+        - tables-not-measurable
+        - tables-without-value
+        - live-data-bytes
+        - live-delete-bytes
+        - live-metadata-bytes
+        - soft-deleted
+        - measurement-versions
+        - enabled
+      properties:
+        enabled:
+          type: boolean
+          description: |-
+            The warehouse switch `enable-table-health` of the `table_health` queue config. A table
+            with the property `lakekeeper.health.enabled=true` is measured even if it is off.
+        live-data-bytes:
+          type: integer
+          format: int64
+          description: Sum over the measured tables
+        live-delete-bytes:
+          type: integer
+          format: int64
+          description: Sum over the measured tables
+        live-metadata-bytes:
+          type: integer
+          format: int64
+          description: Sum over the measured tables
+        measurement-versions:
+          type: array
+          items:
+            $ref: '#/components/schemas/TableHealthMeasurementVersionCount'
+          description: Measurement versions in use, with the number of tables measured by each
+        soft-deleted:
+          $ref: '#/components/schemas/TableHealthSoftDeletedTotals'
+          description: The part of the counts and sums that comes from soft-deleted tables
+        tables:
+          type: integer
+          format: int64
+          description: Number of Iceberg tables, soft-deleted tables included
+        tables-measured:
+          type: integer
+          format: int64
+        tables-not-measurable:
+          type: integer
+          format: int64
+        tables-without-value:
+          type: integer
+          format: int64
+          description: Tables never measured or not measurable
     GetTagAssignmentsResponse:
       type: object
       required:
@@ -10186,6 +10622,14 @@ components:
       required:
         - queue-config
       properties:
+        effective-config:
+          $ref: '#/components/schemas/TaskLogCleanupConfig'
+          description: |-
+            The config in force: the values the queue runs with. Each value the saved config leaves
+            out is filled in, and a saved value the queue does not accept is replaced by the one it
+            uses. `queue-config` holds what was saved. Left out when the queue cannot read the saved
+            config. Do not save it as the config: that would save every filled-in value, and later
+            changes to the defaults would not apply.
         max-seconds-since-last-heartbeat:
           type:
             - integer
@@ -10927,6 +11371,12 @@ components:
             type: string
           propertyNames:
             type: string
+        view_id:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: View ID from the metadata file of a register. Absent on a create or a rename.
     LakekeeperNamespaceActionDelete:
       type: object
       required:
@@ -12073,6 +12523,7 @@ components:
         - $ref: '#/components/schemas/LakekeeperTableActionIncludeInList'
         - $ref: '#/components/schemas/LakekeeperTableActionUndrop'
         - $ref: '#/components/schemas/LakekeeperTableActionGetTasks'
+        - $ref: '#/components/schemas/LakekeeperTableActionGetHealth'
         - $ref: '#/components/schemas/LakekeeperTableActionControlTasks'
         - $ref: '#/components/schemas/LakekeeperTableActionSetProtection'
         - $ref: '#/components/schemas/LakekeeperTableActionManageTags'
@@ -12083,6 +12534,7 @@ components:
           commit: '#/components/schemas/LakekeeperTableActionCommit'
           control_tasks: '#/components/schemas/LakekeeperTableActionControlTasks'
           drop: '#/components/schemas/LakekeeperTableActionDrop'
+          get_health: '#/components/schemas/LakekeeperTableActionGetHealth'
           get_metadata: '#/components/schemas/LakekeeperTableActionGetMetadata'
           get_tasks: '#/components/schemas/LakekeeperTableActionGetTasks'
           include_in_list: '#/components/schemas/LakekeeperTableActionIncludeInList'
@@ -12158,6 +12610,16 @@ components:
         purge:
           type: boolean
           description: Whether the underlying data files are physically purged from storage.
+    LakekeeperTableActionGetHealth:
+      type: object
+      description: 'Get the table''s health: its sizes and findings.'
+      required:
+        - action
+      properties:
+        action:
+          type: string
+          enum:
+            - get_health
     LakekeeperTableActionGetMetadata:
       type: object
       required:
@@ -12197,6 +12659,7 @@ components:
         - $ref: '#/components/schemas/LakekeeperTableActionKindIncludeInList'
         - $ref: '#/components/schemas/LakekeeperTableActionKindUndrop'
         - $ref: '#/components/schemas/LakekeeperTableActionKindGetTasks'
+        - $ref: '#/components/schemas/LakekeeperTableActionKindGetHealth'
         - $ref: '#/components/schemas/LakekeeperTableActionKindControlTasks'
         - $ref: '#/components/schemas/LakekeeperTableActionKindSetProtection'
         - $ref: '#/components/schemas/LakekeeperTableActionKindManageTags'
@@ -12207,6 +12670,7 @@ components:
           commit: '#/components/schemas/LakekeeperTableActionKindCommit'
           control_tasks: '#/components/schemas/LakekeeperTableActionKindControlTasks'
           drop: '#/components/schemas/LakekeeperTableActionKindDrop'
+          get_health: '#/components/schemas/LakekeeperTableActionKindGetHealth'
           get_metadata: '#/components/schemas/LakekeeperTableActionKindGetMetadata'
           get_tasks: '#/components/schemas/LakekeeperTableActionKindGetTasks'
           include_in_list: '#/components/schemas/LakekeeperTableActionKindIncludeInList'
@@ -12245,6 +12709,15 @@ components:
           type: string
           enum:
             - drop
+    LakekeeperTableActionKindGetHealth:
+      type: object
+      required:
+        - action
+      properties:
+        action:
+          type: string
+          enum:
+            - get_health
     LakekeeperTableActionKindGetMetadata:
       type: object
       required:
@@ -12939,7 +13412,10 @@ components:
         - $ref: '#/components/schemas/LakekeeperWarehouseActionSetProtection'
         - $ref: '#/components/schemas/LakekeeperWarehouseActionSetFormatVersionPolicy'
         - $ref: '#/components/schemas/LakekeeperWarehouseActionGetEndpointStatistics'
+        - $ref: '#/components/schemas/LakekeeperWarehouseActionListTableHealth'
+        - $ref: '#/components/schemas/LakekeeperWarehouseActionGetTableHealthTotals'
         - $ref: '#/components/schemas/LakekeeperWarehouseActionRegisterTable'
+        - $ref: '#/components/schemas/LakekeeperWarehouseActionRegisterView'
         - $ref: '#/components/schemas/LakekeeperWarehouseActionManageTags'
         - $ref: '#/components/schemas/LakekeeperWarehouseActionAcceptMovedNamespace'
         - $ref: '#/components/schemas/LakekeeperWarehouseActionReadGrants'
@@ -12958,17 +13434,20 @@ components:
           get_config: '#/components/schemas/LakekeeperWarehouseActionGetConfig'
           get_endpoint_statistics: '#/components/schemas/LakekeeperWarehouseActionGetEndpointStatistics'
           get_metadata: '#/components/schemas/LakekeeperWarehouseActionGetMetadata'
+          get_table_health_totals: '#/components/schemas/LakekeeperWarehouseActionGetTableHealthTotals'
           get_task_queue_config: '#/components/schemas/LakekeeperWarehouseActionGetTaskQueueConfig'
           include_in_list: '#/components/schemas/LakekeeperWarehouseActionIncludeInList'
           list_deleted_tabulars: '#/components/schemas/LakekeeperWarehouseActionListDeletedTabulars'
           list_everything: '#/components/schemas/LakekeeperWarehouseActionListEverything'
           list_namespaces: '#/components/schemas/LakekeeperWarehouseActionListNamespaces'
+          list_table_health: '#/components/schemas/LakekeeperWarehouseActionListTableHealth'
           manage_tags: '#/components/schemas/LakekeeperWarehouseActionManageTags'
           modify_soft_deletion: '#/components/schemas/LakekeeperWarehouseActionModifySoftDeletion'
           modify_task_queue_config: '#/components/schemas/LakekeeperWarehouseActionModifyTaskQueueConfig'
           read_grants: '#/components/schemas/LakekeeperWarehouseActionReadGrants'
           read_subtree_grants: '#/components/schemas/LakekeeperWarehouseActionReadSubtreeGrants'
           register_table: '#/components/schemas/LakekeeperWarehouseActionRegisterTable'
+          register_view: '#/components/schemas/LakekeeperWarehouseActionRegisterView'
           rename: '#/components/schemas/LakekeeperWarehouseActionRename'
           revoke_subtree_grants: '#/components/schemas/LakekeeperWarehouseActionRevokeSubtreeGrants'
           set_format_version_policy: '#/components/schemas/LakekeeperWarehouseActionSetFormatVersionPolicy'
@@ -13095,6 +13574,16 @@ components:
           type: string
           enum:
             - get_metadata
+    LakekeeperWarehouseActionGetTableHealthTotals:
+      type: object
+      description: Get the sizes of all tables in the warehouse, summed.
+      required:
+        - action
+      properties:
+        action:
+          type: string
+          enum:
+            - get_table_health_totals
     LakekeeperWarehouseActionGetTaskQueueConfig:
       type: object
       required:
@@ -13137,7 +13626,10 @@ components:
         - $ref: '#/components/schemas/LakekeeperWarehouseActionKindSetProtection'
         - $ref: '#/components/schemas/LakekeeperWarehouseActionKindSetFormatVersionPolicy'
         - $ref: '#/components/schemas/LakekeeperWarehouseActionKindGetEndpointStatistics'
+        - $ref: '#/components/schemas/LakekeeperWarehouseActionKindListTableHealth'
+        - $ref: '#/components/schemas/LakekeeperWarehouseActionKindGetTableHealthTotals'
         - $ref: '#/components/schemas/LakekeeperWarehouseActionKindRegisterTable'
+        - $ref: '#/components/schemas/LakekeeperWarehouseActionKindRegisterView'
         - $ref: '#/components/schemas/LakekeeperWarehouseActionKindManageTags'
         - $ref: '#/components/schemas/LakekeeperWarehouseActionKindAcceptMovedNamespace'
         - $ref: '#/components/schemas/LakekeeperWarehouseActionKindReadGrants'
@@ -13156,17 +13648,20 @@ components:
           get_config: '#/components/schemas/LakekeeperWarehouseActionKindGetConfig'
           get_endpoint_statistics: '#/components/schemas/LakekeeperWarehouseActionKindGetEndpointStatistics'
           get_metadata: '#/components/schemas/LakekeeperWarehouseActionKindGetMetadata'
+          get_table_health_totals: '#/components/schemas/LakekeeperWarehouseActionKindGetTableHealthTotals'
           get_task_queue_config: '#/components/schemas/LakekeeperWarehouseActionKindGetTaskQueueConfig'
           include_in_list: '#/components/schemas/LakekeeperWarehouseActionKindIncludeInList'
           list_deleted_tabulars: '#/components/schemas/LakekeeperWarehouseActionKindListDeletedTabulars'
           list_everything: '#/components/schemas/LakekeeperWarehouseActionKindListEverything'
           list_namespaces: '#/components/schemas/LakekeeperWarehouseActionKindListNamespaces'
+          list_table_health: '#/components/schemas/LakekeeperWarehouseActionKindListTableHealth'
           manage_tags: '#/components/schemas/LakekeeperWarehouseActionKindManageTags'
           modify_soft_deletion: '#/components/schemas/LakekeeperWarehouseActionKindModifySoftDeletion'
           modify_task_queue_config: '#/components/schemas/LakekeeperWarehouseActionKindModifyTaskQueueConfig'
           read_grants: '#/components/schemas/LakekeeperWarehouseActionKindReadGrants'
           read_subtree_grants: '#/components/schemas/LakekeeperWarehouseActionKindReadSubtreeGrants'
           register_table: '#/components/schemas/LakekeeperWarehouseActionKindRegisterTable'
+          register_view: '#/components/schemas/LakekeeperWarehouseActionKindRegisterView'
           rename: '#/components/schemas/LakekeeperWarehouseActionKindRename'
           revoke_subtree_grants: '#/components/schemas/LakekeeperWarehouseActionKindRevokeSubtreeGrants'
           set_format_version_policy: '#/components/schemas/LakekeeperWarehouseActionKindSetFormatVersionPolicy'
@@ -13264,6 +13759,15 @@ components:
           type: string
           enum:
             - get_metadata
+    LakekeeperWarehouseActionKindGetTableHealthTotals:
+      type: object
+      required:
+        - action
+      properties:
+        action:
+          type: string
+          enum:
+            - get_table_health_totals
     LakekeeperWarehouseActionKindGetTaskQueueConfig:
       type: object
       required:
@@ -13309,6 +13813,15 @@ components:
           type: string
           enum:
             - list_namespaces
+    LakekeeperWarehouseActionKindListTableHealth:
+      type: object
+      required:
+        - action
+      properties:
+        action:
+          type: string
+          enum:
+            - list_table_health
     LakekeeperWarehouseActionKindManageTags:
       type: object
       required:
@@ -13363,6 +13876,15 @@ components:
           type: string
           enum:
             - register_table
+    LakekeeperWarehouseActionKindRegisterView:
+      type: object
+      required:
+        - action
+      properties:
+        action:
+          type: string
+          enum:
+            - register_view
     LakekeeperWarehouseActionKindRename:
       type: object
       required:
@@ -13453,6 +13975,16 @@ components:
           type: string
           enum:
             - list_namespaces
+    LakekeeperWarehouseActionListTableHealth:
+      type: object
+      description: List the health of every table in the warehouse, ranked, with the tables' sizes.
+      required:
+        - action
+      properties:
+        action:
+          type: string
+          enum:
+            - list_table_health
     LakekeeperWarehouseActionManageTags:
       type: object
       description: Attach/detach governance tags on this warehouse.
@@ -13533,6 +14065,20 @@ components:
           type: string
           enum:
             - register_table
+    LakekeeperWarehouseActionRegisterView:
+      type: object
+      description: |-
+        Register a view from a view metadata file that is already in the warehouse's storage.
+        Asked together with `CreateView` on the namespace. The file may be anywhere in the
+        warehouse's storage, so it is a right on the warehouse. Separate from `RegisterTable`, so
+        that an authorizer can allow one without the other.
+      required:
+        - action
+      properties:
+        action:
+          type: string
+          enum:
+            - register_view
     LakekeeperWarehouseActionRename:
       type: object
       required:
@@ -13878,6 +14424,20 @@ components:
             Present when another page may follow; follow it until it is absent. The token
             also pins the walk's ceiling, so every page reads under the instant page one
             bound.
+    ListTableHealthResponse:
+      type: object
+      required:
+        - tables
+      properties:
+        next-page-token:
+          type:
+            - string
+            - 'null'
+          description: Token to fetch the next page
+        tables:
+          type: array
+          items:
+            $ref: '#/components/schemas/TableHealthSummary'
     ListTagAttachmentsResponse:
       type: object
       required:
@@ -15404,18 +15964,17 @@ components:
         remote-signing-url-style:
           $ref: '#/components/schemas/S3UrlStyleDetectionMode'
           description: |-
-            S3 URL style detection mode for remote signing.
-            One of `auto`, `path-style`, `virtual-host`.
-            Default: `auto`. When set to `auto`, Lakekeeper will first try to parse the URL as
-            `virtual-host` and then attempt `path-style`.
-            `path` assumes the bucket name is the first path segment in the URL. `virtual-host`
-            assumes the bucket name is the first subdomain if it is preceding `.s3` or `.s3-`.
+            S3 URL style detection mode for remote signing: how Lakekeeper reads the bucket from the
+            URL of a request to sign. One of `auto`, `path` or `virtual_host`. Default: `auto`.
+            `path` uses the first path segment as the bucket name. `virtual_host` uses the first part
+            of the host name. `auto` uses the part of the host name before `.s3.` or `.s3-` (or the
+            first part for Cloudflare R2), and otherwise the first path segment.
 
             Examples
 
             Virtual host:
               - <https://bucket.s3.endpoint.com/bar/a/key>
-              - <https://bucket.s3-eu-central-1.amazonaws.com/file>
+              - <https://bucket.s3.eu-central-1.amazonaws.com/file>
 
             Path style:
               - <https://s3.endpoint.com/bucket/bar/a/key>
@@ -15472,6 +16031,27 @@ components:
         - path
         - virtual_host
         - auto
+    ScheduleTableHealthTaskRequest:
+      type: object
+      description: Request body for scheduling a task.
+      required:
+        - entity
+      properties:
+        entity:
+          $ref: '#/components/schemas/WarehouseTaskEntityId'
+          description: |-
+            Entity to schedule the task for. Unsupported entity types return
+            `400` from the pre-check.
+        scheduled-for:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: |-
+            When the task should run. Omit (or pass `null`) to run on the next
+            worker poll. RFC 3339 / ISO 8601 format. Fails with
+            `400 ScheduledForTooFarInFuture` for a time more than 365 days in the future.
+          example: 2026-12-31T23:59:59Z
     ScheduleTaskResponse:
       type: object
       description: Response returned on a successful schedule call.
@@ -15540,10 +16120,8 @@ components:
       properties:
         search:
           type: string
-          description: |-
-            Search string for fuzzy search.
-            Length is truncated to 64 characters.
-          maxLength: 64
+          description: Name, UUID, or storage path of a table or view. A name is cut to 64 characters.
+          maxLength: 4096
     SearchTabularResponse:
       type: object
       description: Search result for tabulars
@@ -15647,6 +16225,7 @@ components:
         - lakekeeper-version
         - bootstrapped
         - server-id
+        - single-project
         - authz-backend
         - aws-system-identities-enabled
         - azure-system-identities-enabled
@@ -15751,6 +16330,13 @@ components:
           description: |-
             ID of the server.
             Returns null if the catalog has not been bootstrapped.
+        single-project:
+          type: boolean
+          description: |-
+            If true, the server creates no project other than the default project
+            and refuses to delete the default project. Clients should hide project
+            selection. Other projects that exist keep working and can be reached by
+            their ID.
         version:
           type: string
           description: |-
@@ -15813,6 +16399,18 @@ components:
           format: int64
         queue-config:
           $ref: '#/components/schemas/SoftDeletionQueueConfig'
+    SetTableHealthQueueConfig:
+      type: object
+      required:
+        - queue-config
+      properties:
+        max-seconds-since-last-heartbeat:
+          type:
+            - integer
+            - 'null'
+          format: int64
+        queue-config:
+          $ref: '#/components/schemas/TableHealthQueueConfig'
     SetTagRequest:
       type: object
       properties:
@@ -16734,6 +17332,208 @@ components:
               type: string
               enum:
                 - write
+    TableHealthFinding:
+      type: object
+      description: A problem health found in a table.
+      required:
+        - kind
+        - severity
+      properties:
+        evidence:
+          description: Kind-specific data that shows the problem
+        kind:
+          type: string
+          description: Kind of the finding, e.g. `manifest-length-mismatch`
+        severity:
+          $ref: '#/components/schemas/TableHealthFindingSeverity'
+        thresholds:
+          description: The values the decision used
+    TableHealthFindingSeverity:
+      type: string
+      description: Severity of a finding.
+      enum:
+        - info
+        - warning
+        - critical
+        - unknown
+    TableHealthMeasurementVersionCount:
+      type: object
+      required:
+        - version
+        - tables
+      properties:
+        tables:
+          type: integer
+          format: int64
+        version:
+          type: integer
+          format: int32
+    TableHealthNotMeasurableReason:
+      type: object
+      description: |-
+        Why a table cannot be measured. An open object: new reasons and their keys are added without a
+        schema change, so clients must accept a `reason` and keys they don't know.
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          description: |-
+            `encrypted`, `time-limit`, `missing-file-size`, `metadata-unreadable` or
+            `metadata-missing`
+      additionalProperties:
+        description: |-
+          The other keys of the reason. `missing-file-size`, `metadata-unreadable` and
+          `metadata-missing` have `path`, the file the reason is about.
+    TableHealthOrderBy:
+      type: string
+      description: Sort order of the table health ranking.
+      enum:
+        - severity
+    TableHealthQueueConfig:
+      type: object
+      properties:
+        enable-table-health:
+          type: boolean
+          description: |-
+            Measure the tables of this warehouse. A table overrides it with the table property
+            `lakekeeper.health.enabled`. New warehouses start with `true`.
+          default: false
+        max-run-seconds:
+          type:
+            - integer
+            - 'null'
+          format: int64
+          description: |-
+            How long one measurement may run, in seconds. A table whose scan takes longer is reported
+            as not measurable. Default: 900
+          minimum: 0
+    TableHealthSoftDeletedTotals:
+      type: object
+      description: The part of the health totals of a warehouse that comes from soft-deleted tables.
+      required:
+        - tables
+        - live-data-bytes
+        - live-delete-bytes
+        - live-metadata-bytes
+      properties:
+        live-data-bytes:
+          type: integer
+          format: int64
+        live-delete-bytes:
+          type: integer
+          format: int64
+        live-metadata-bytes:
+          type: integer
+          format: int64
+        tables:
+          type: integer
+          format: int64
+          description: Number of soft-deleted Iceberg tables
+    TableHealthStatus:
+      type: string
+      description: Whether the last run measured the table.
+      enum:
+        - measured
+        - not-measurable
+        - not-measured
+    TableHealthSummary:
+      type: object
+      description: One table in the health ranking of a warehouse.
+      required:
+        - table-id
+        - namespace
+        - name
+        - status
+        - finding-count
+        - measured-at
+        - measurement-version
+      properties:
+        finding-count:
+          type: integer
+          format: int32
+        live-data-bytes:
+          type:
+            - integer
+            - 'null'
+          format: int64
+          description: Bytes of the data files of the current snapshot. Not set if `status` is `not-measurable`.
+        live-delete-bytes:
+          type:
+            - integer
+            - 'null'
+          format: int64
+          description: |-
+            Bytes of the delete files of the current snapshot. Not set if `status` is
+            `not-measurable`.
+        live-metadata-bytes:
+          type:
+            - integer
+            - 'null'
+          format: int64
+          description: |-
+            Bytes of the metadata files of the current snapshot. Not set if `status` is
+            `not-measurable`.
+        max-severity:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/TableHealthFindingSeverity'
+              description: |-
+                Highest severity of the table's findings. Not set if the table has no findings, or if
+                `status` is not `measured`.
+        measured-at:
+          type: string
+          format: date-time
+          description: End of the last run
+        measurement-version:
+          type: integer
+          format: int32
+          description: Version of the measurement code that produced these values
+        name:
+          type: string
+          description: Name of the table
+        namespace:
+          type: array
+          items:
+            type: string
+          description: Namespace parts of the table
+        not-measurable-reason:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/TableHealthNotMeasurableReason'
+              description: Set if `status` is `not-measurable`
+        status:
+          $ref: '#/components/schemas/TableHealthStatus'
+          description: '`measured` or `not-measurable`'
+        table-id:
+          type: string
+          format: uuid
+    TableHealthTask:
+      type: object
+      description: The `table_health` task of a table.
+      properties:
+        last-outcome:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/TaskStatus'
+              description: Outcome of the last finished attempt
+        scheduled-for:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: When the active task runs
+        status:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/TaskStatus'
+              description: Status of the active task
+        task-id:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: The active task. Not set if no task is scheduled or running.
     TableRelation:
       type: string
       enum:
@@ -16848,6 +17648,7 @@ components:
         - $ref: '#/components/schemas/TabularIdentUuidTable'
         - $ref: '#/components/schemas/TabularIdentUuidView'
         - $ref: '#/components/schemas/TabularIdentUuidGenericTable'
+      description: A table, view or generic table, by id. Keys other than `type` and `id` are refused.
       discriminator:
         propertyName: type
         mapping:
@@ -17281,6 +18082,12 @@ components:
             - object
             - 'null'
           description: Execution details for this attempt
+        last-heartbeat-at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: When this attempt last sent a heartbeat. Its start counts as one.
         message:
           type:
             - string
@@ -17321,13 +18128,15 @@ components:
           description: |-
             How often to run the cleanup task in ISO8601 duration format. Defaults to once a day (P1D).
             Values below 1 day are raised to 1 day; values above 100 years are lowered to 100 years.
-          example: PT1H30M45.5S
+          example: P1D
         retention-period:
           type:
             - string
             - 'null'
-          description: How long to retain task logs before deletion in ISO8601 duration format. Defaults to 90 days.
-          example: PT1H30M45.5S
+          description: |-
+            How long to retain task logs before deletion in ISO8601 duration format. Defaults to 90 days.
+            Values below 1 day are raised to 1 day; values above 100 years are lowered to 100 years.
+          example: P30D
     TaskStatus:
       type: string
       enum:
@@ -18499,8 +19308,8 @@ tags:
   - name: role
     description: Manage Roles
   - name: tag
-    description: '**[Preview]** Manage governance tags. This API is in preview and may change in a backward-incompatible way in a future release.'
+    description: Manage governance tags.
   - name: grant
-    description: '**[Preview]** Manage grants: which principal holds which privilege on which resource. This API is in preview and may change in a backward-incompatible way in a future release.'
+    description: 'Manage grants: which principal holds which privilege on which resource.'
   - name: permissions-openfga
     description: Authorization and permissions management using OpenFGA

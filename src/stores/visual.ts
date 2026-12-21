@@ -227,6 +227,7 @@ export const useVisualStore = defineStore(
       bootstrapped: true,
       'server-id': '00000000-0000-0000-0000-000000000000',
       'default-project-id': '00000000-0000-0000-0000-000000000000',
+      'single-project': false,
       'authz-backend': 'allow-all', // Will be updated from server
       'aws-system-identities-enabled': false,
       'azure-system-identities-enabled': false,
