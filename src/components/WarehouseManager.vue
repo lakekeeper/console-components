@@ -89,14 +89,16 @@
           @confirmed="deleteWarehouse(item.id)" />
       </template>
       <template #no-data>
-        <WarehouseAddDialog
-          v-if="canCreateWarehouse"
-          v-bind="addWarehouseProps"
-          @added-warehouse="onWarehouseAdded" />
+        <NoWarehousesNotice :can-create="canCreateWarehouse">
+          <WarehouseAddDialog
+            v-if="canCreateWarehouse"
+            v-bind="addWarehouseProps"
+            @added-warehouse="onWarehouseAdded" />
+        </NoWarehousesNotice>
       </template>
     </v-data-table>
 
-    <div v-else>You don't have permission to list warehouses</div>
+    <NoWarehousesNotice v-else-if="!loading" cannot-list />
   </v-container>
 </template>
 
@@ -121,6 +123,7 @@ import { logError } from '@/common/errorUtils';
 import { Header } from '@/common/interfaces';
 import { VIcon, VImg } from 'vuetify/components';
 import WarehouseAddDialog from './WarehouseAddDialog.vue';
+import NoWarehousesNotice from './NoWarehousesNotice.vue';
 import DeleteConfirmDialog from './DeleteConfirmDialog.vue';
 
 // Import SVG assets
