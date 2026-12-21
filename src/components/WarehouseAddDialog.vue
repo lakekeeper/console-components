@@ -153,7 +153,8 @@
                     v-model="warehouseName"
                     label="Warehouse Name"
                     placeholder="my-warehouse"
-                    prepend-inner-icon="mdi-rename-outline"
+                    :prepend-inner-icon="mayRename ? 'mdi-rename-outline' : undefined"
+                    :variant="mayRename ? 'filled' : 'plain'"
                     :readonly="!mayRename"
                     :hint="
                       nameTaken
@@ -400,42 +401,49 @@
                   <!-- Read-only for whoever may not update storage: the forms are
                        other components, so the lock reaches them as defaults. -->
                   <v-defaults-provider :defaults="storageFormDefaults">
-                    <WarehouseStorageFormS3
-                      v-if="s3Flavor"
-                      ref="storageFormRef"
-                      :key="`${storageCredentialType}-${importKey}`"
-                      :flavor="s3Flavor"
-                      :initial="currentInitial"
-                      :lock-location="isSettingsFlow"
-                      @dirty="onStorageDirty"></WarehouseStorageFormS3>
-                    <WarehouseStorageFormAzure
-                      v-else-if="storageCredentialType === 'AZURE'"
-                      ref="storageFormRef"
-                      :key="`AZURE-${importKey}`"
-                      :initial="currentInitial"
-                      :lock-location="isSettingsFlow"
-                      @dirty="onStorageDirty"></WarehouseStorageFormAzure>
-                    <WarehouseStorageFormGCS
-                      v-else-if="storageCredentialType === 'GCS'"
-                      ref="storageFormRef"
-                      :key="`GCS-${importKey}`"
-                      :initial="currentInitial"
-                      :lock-location="isSettingsFlow"
-                      @dirty="onStorageDirty"></WarehouseStorageFormGCS>
-                    <WarehouseStorageFormOneLake
-                      v-else-if="storageCredentialType === 'ONELAKE'"
-                      ref="storageFormRef"
-                      :key="`ONELAKE-${importKey}`"
-                      :initial="currentInitial"
-                      :lock-location="isSettingsFlow"
-                      @dirty="onStorageDirty"></WarehouseStorageFormOneLake>
-                    <WarehouseStorageFormStackit
-                      v-else-if="storageCredentialType === 'STACKIT'"
-                      ref="storageFormRef"
-                      :key="`STACKIT-${importKey}`"
-                      :initial="currentInitial"
-                      :lock-location="isSettingsFlow"
-                      @dirty="onStorageDirty"></WarehouseStorageFormStackit>
+                    <div :class="{ 'storage-form-readonly': !mayStorage && isSettingsFlow }">
+                      <WarehouseStorageFormS3
+                        v-if="s3Flavor"
+                        ref="storageFormRef"
+                        :key="`${storageCredentialType}-${importKey}`"
+                        :flavor="s3Flavor"
+                        :initial="currentInitial"
+                        :lock-location="isSettingsFlow"
+                        :readonly="!mayStorage && isSettingsFlow"
+                        @dirty="onStorageDirty"></WarehouseStorageFormS3>
+                      <WarehouseStorageFormAzure
+                        v-else-if="storageCredentialType === 'AZURE'"
+                        ref="storageFormRef"
+                        :key="`AZURE-${importKey}`"
+                        :initial="currentInitial"
+                        :lock-location="isSettingsFlow"
+                        :readonly="!mayStorage && isSettingsFlow"
+                        @dirty="onStorageDirty"></WarehouseStorageFormAzure>
+                      <WarehouseStorageFormGCS
+                        v-else-if="storageCredentialType === 'GCS'"
+                        ref="storageFormRef"
+                        :key="`GCS-${importKey}`"
+                        :initial="currentInitial"
+                        :lock-location="isSettingsFlow"
+                        :readonly="!mayStorage && isSettingsFlow"
+                        @dirty="onStorageDirty"></WarehouseStorageFormGCS>
+                      <WarehouseStorageFormOneLake
+                        v-else-if="storageCredentialType === 'ONELAKE'"
+                        ref="storageFormRef"
+                        :key="`ONELAKE-${importKey}`"
+                        :initial="currentInitial"
+                        :lock-location="isSettingsFlow"
+                        :readonly="!mayStorage && isSettingsFlow"
+                        @dirty="onStorageDirty"></WarehouseStorageFormOneLake>
+                      <WarehouseStorageFormStackit
+                        v-else-if="storageCredentialType === 'STACKIT'"
+                        ref="storageFormRef"
+                        :key="`STACKIT-${importKey}`"
+                        :initial="currentInitial"
+                        :lock-location="isSettingsFlow"
+                        :readonly="!mayStorage && isSettingsFlow"
+                        @dirty="onStorageDirty"></WarehouseStorageFormStackit>
+                    </div>
                   </v-defaults-provider>
 
                   <!-- Do not invite an action the buttons currently refuse. -->
@@ -853,11 +861,13 @@ const storageFormDefaults = computed(() =>
   mayStorage.value
     ? {}
     : {
-        VTextField: { readonly: true },
-        VTextarea: { readonly: true },
-        VSelect: { readonly: true },
-        VCombobox: { readonly: true },
-        VSwitch: { readonly: true },
+        // Shown as values, not as inputs: plain fields without a box, no hints
+        // about how to fill them, no menu arrows, and switches greyed out.
+        VTextField: { readonly: true, hideDetails: true, variant: 'plain' },
+        VTextarea: { readonly: true, hideDetails: true, variant: 'plain' },
+        VSelect: { readonly: true, hideDetails: true, menuIcon: '', variant: 'plain' },
+        VCombobox: { readonly: true, hideDetails: true, menuIcon: '', variant: 'plain' },
+        VSwitch: { disabled: true },
         VBtnToggle: { disabled: true },
         VBtn: { disabled: true },
       },
@@ -1933,6 +1943,12 @@ defineExpose({ open });
 </script>
 
 <style scoped>
+/* A read-only form shows values; an empty optional field there is only an
+   empty box that looks like it waits for input, so it is left out. */
+.storage-form-readonly :deep(.v-input:has(.v-field:not(.v-field--dirty))) {
+  display: none;
+}
+
 /* An amber ring from the switch thumb, three times, then still — the same hint
    the table's protection switch gets when opened from its chip. */
 .wad-hint :deep(.v-switch__thumb) {

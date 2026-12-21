@@ -6,13 +6,13 @@
         <v-text-field
           density="compact"
           v-model="profile.bucket"
-          label="Bucket *"
+          :label="readonly ? 'Bucket' : 'Bucket *'"
           placeholder="my-bucket"
           :readonly="lockLocation"
           :hint="lockLocation ? lockedHint : `Bucket holding this warehouse's table data`"
           persistent-hint
-          :error="!profile.bucket"
-          :rules="[rules.required]"></v-text-field>
+          :error="!readonly && !profile.bucket"
+          :rules="readonly ? [] : [rules.required]"></v-text-field>
       </v-col>
       <v-col cols="12" md="6">
         <v-text-field
@@ -32,79 +32,84 @@
 
     <!-- 2. How does Lakekeeper authenticate? Only the chosen mode's fields. -->
     <div class="text-subtitle-2 mt-6 mb-2">Authentication</div>
-    <v-btn-toggle
-      v-if="authModes.length > 1"
-      v-model="authMode"
-      mandatory
-      divided
-      variant="outlined"
-      density="comfortable"
-      class="mb-3">
-      <v-btn v-for="mode in authModes" :key="mode.value" :value="mode.value">
-        {{ mode.title }}
-      </v-btn>
-    </v-btn-toggle>
+    <div v-if="readonly" class="text-body-2 text-medium-emphasis mb-3">
+      {{ readonlyCredentialNote }}
+    </div>
+    <template v-else>
+      <v-btn-toggle
+        v-if="authModes.length > 1"
+        v-model="authMode"
+        mandatory
+        divided
+        variant="outlined"
+        density="comfortable"
+        class="mb-3">
+        <v-btn v-for="mode in authModes" :key="mode.value" :value="mode.value">
+          {{ mode.title }}
+        </v-btn>
+      </v-btn-toggle>
 
-    <template v-if="authMode === 'service-account-key'">
-      <!-- One target: paste it, drop the file on it, or browse. No mode to pick first. -->
-      <v-alert
-        v-if="keyValid && !editing"
-        type="success"
-        variant="tonal"
-        density="compact"
-        class="mb-2">
-        <div class="text-body-2">{{ keySummary }}</div>
-        <template #append>
-          <v-btn variant="text" size="small" @click="editing = true">Edit</v-btn>
-        </template>
-      </v-alert>
-
-      <div
-        v-else
-        :class="['key-drop', dragging ? 'key-drop--active' : '']"
-        @dragover.prevent="dragging = true"
-        @dragleave.prevent="dragging = false"
-        @drop.prevent="handleDrop">
-        <v-textarea
+      <template v-if="authMode === 'service-account-key'">
+        <!-- One target: paste it, drop the file on it, or browse. No mode to pick first. -->
+        <v-alert
+          v-if="keyValid && !editing"
+          type="success"
+          variant="tonal"
           density="compact"
-          v-model="keyString"
-          label="Service account key (JSON) *"
-          placeholder="Paste the JSON here, or drop the key file"
-          rows="5"
-          hint="Downloaded from the GCP console — paste it, drop the file, or browse"
-          persistent-hint
-          :error="!!keyString && !keyValid"
-          :error-messages="keyString && !keyValid ? 'Not valid JSON' : []"
-          @update:model-value="parseKey"></v-textarea>
-        <input
-          ref="fileRef"
-          type="file"
-          accept="application/json"
-          style="display: none"
-          @change="handleBrowse" />
-        <v-btn
-          variant="text"
-          size="small"
-          prepend-icon="mdi-file-upload-outline"
-          class="mt-1"
-          @click="fileRef?.click()">
-          Choose file
-        </v-btn>
-        <v-btn
-          v-if="keyValid"
-          variant="text"
-          size="small"
-          prepend-icon="mdi-check"
-          class="mt-1"
-          @click="editing = false">
-          Done
-        </v-btn>
-      </div>
-    </template>
+          class="mb-2">
+          <div class="text-body-2">{{ keySummary }}</div>
+          <template #append>
+            <v-btn variant="text" size="small" @click="editing = true">Edit</v-btn>
+          </template>
+        </v-alert>
 
-    <v-alert v-else type="info" variant="tonal" density="compact" class="mb-2">
-      Uses the workload identity configured on the Lakekeeper server. No credentials to enter.
-    </v-alert>
+        <div
+          v-else
+          :class="['key-drop', dragging ? 'key-drop--active' : '']"
+          @dragover.prevent="dragging = true"
+          @dragleave.prevent="dragging = false"
+          @drop.prevent="handleDrop">
+          <v-textarea
+            density="compact"
+            v-model="keyString"
+            :label="readonly ? 'Service account key (JSON)' : 'Service account key (JSON) *'"
+            placeholder="Paste the JSON here, or drop the key file"
+            rows="5"
+            hint="Downloaded from the GCP console — paste it, drop the file, or browse"
+            persistent-hint
+            :error="!readonly && !!keyString && !keyValid"
+            :error-messages="readonly ? [] : keyString && !keyValid ? 'Not valid JSON' : []"
+            @update:model-value="parseKey"></v-textarea>
+          <input
+            ref="fileRef"
+            type="file"
+            accept="application/json"
+            style="display: none"
+            @change="handleBrowse" />
+          <v-btn
+            variant="text"
+            size="small"
+            prepend-icon="mdi-file-upload-outline"
+            class="mt-1"
+            @click="fileRef?.click()">
+            Choose file
+          </v-btn>
+          <v-btn
+            v-if="keyValid"
+            variant="text"
+            size="small"
+            prepend-icon="mdi-check"
+            class="mt-1"
+            @click="editing = false">
+            Done
+          </v-btn>
+        </div>
+      </template>
+
+      <v-alert v-else type="info" variant="tonal" density="compact" class="mb-2">
+        Uses the workload identity configured on the Lakekeeper server. No credentials to enter.
+      </v-alert>
+    </template>
 
     <!-- 3. What do query engines get? GCS vends downscoped tokens and has no
          remote-signing option, so this is one boolean — a switch, matching the
@@ -196,6 +201,7 @@
 </template>
 
 <script setup lang="ts">
+import { credentialNote } from '@/common/storageSave';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useVisualStore } from '@/stores/visual';
 
@@ -205,6 +211,9 @@ const props = defineProps<{
   // An existing warehouse cannot move: the backend rejects a profile update that
   // changes the location, so those fields are read-only instead of silently failing.
   lockLocation?: boolean;
+  // Shown, not edited: no required marks or errors, and the credential —
+  // never returned by the API — is summarised instead of offered as empty fields.
+  readonly?: boolean;
 }>();
 
 // The parent needs to know whether anything was edited — to gate "Update
@@ -414,6 +423,13 @@ const profileChanged = computed(
   () =>
     !!profileBaseline.value &&
     JSON.stringify(getData()['storage-profile']) !== profileBaseline.value,
+);
+
+const readonlyCredentialNote = computed(() =>
+  credentialNote(
+    authMode.value,
+    authModes.value.find((m) => m.value === authMode.value)?.title ?? authMode.value,
+  ),
 );
 
 defineExpose({ getData, isComplete, profileChanged });
