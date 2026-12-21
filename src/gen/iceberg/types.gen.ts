@@ -90,7 +90,14 @@ export type TableIdentifier = {
     name: string;
 };
 
+/**
+ * Reference to a catalog object (for example, table, view, or namespace) as an ordered list of hierarchical levels. The object kind is determined by context (e.g. the endpoint or a companion type discriminator), not by the identifier structure alone.
+ */
+export type CatalogObjectIdentifier = Array<string>;
+
 export type PrimitiveType = string;
+
+export type VariantType = 'variant';
 
 export type StructField = {
     id: number;
@@ -123,61 +130,190 @@ export type MapType = {
     'value-required': boolean;
 };
 
-export type Type = PrimitiveType | StructType | ListType | MapType;
+export type Type = VariantType | PrimitiveType | StructType | ListType | MapType;
 
 export type Schema = StructType & {
     readonly 'schema-id'?: number;
     'identifier-field-ids'?: Array<number>;
 };
 
-export type Expression = TrueExpression | FalseExpression | AndOrExpression | NotExpression | SetExpression | LiteralExpression | UnaryExpression;
+export type Predicate = boolean | TrueExpression | FalseExpression | AndOrPredicate | NotPredicate | UnaryPredicate | ComparisonPredicate | SetPredicate;
 
 export type ExpressionType = string;
 
+/**
+ * A value expression: a literal, a field reference, or a function application.
+ *
+ */
+export type ValueExpression = Literal | Reference | Apply;
+
+/**
+ * Deprecated. Use the bare boolean literal `true` as a predicate instead.
+ *
+ *
+ * @deprecated
+ */
 export type TrueExpression = {
     type: ExpressionType;
 };
 
+/**
+ * Deprecated. Use the bare boolean literal `false` as a predicate instead.
+ *
+ *
+ * @deprecated
+ */
 export type FalseExpression = {
     type: ExpressionType;
 };
 
-export type AndOrExpression = {
+export type AndOrPredicate = {
     type: ExpressionType;
-    left: Expression;
-    right: Expression;
+    left: Predicate;
+    right: Predicate;
 };
 
-export type NotExpression = {
+export type NotPredicate = {
     type: ExpressionType;
-    child: Expression;
+    child: Predicate;
 };
 
-export type UnaryExpression = {
+/**
+ * A predicate that tests a single value expression. Accepts either 'child' (preferred) or 'term' (deprecated) to identify the operand.
+ *
+ */
+export type UnaryPredicate = {
     type: ExpressionType;
-    term: Term;
+    child?: ValueExpression;
+    /**
+     * Deprecated. Use 'child' instead.
+     *
+     * @deprecated
+     */
+    term?: Term;
 };
 
-export type LiteralExpression = {
+/**
+ * A predicate that compares two value expressions. Accepts either 'left'/'right' (preferred) or 'term'/'value' (deprecated).
+ *
+ */
+export type ComparisonPredicate = {
     type: ExpressionType;
-    term: Term;
+    left?: ValueExpression;
+    right?: ValueExpression;
+    /**
+     * Deprecated. Use 'left' instead.
+     *
+     * @deprecated
+     */
+    term?: Term;
+    /**
+     * Deprecated. Use 'right' instead.
+     *
+     * @deprecated
+     */
+    value?: Literal;
+};
+
+/**
+ * A predicate that tests whether a value is in a set of literals. Accepts either 'child' (preferred) or 'term' (deprecated) to identify the operand.
+ *
+ */
+export type SetPredicate = {
+    type: ExpressionType;
+    child?: ValueExpression;
+    /**
+     * Deprecated. Use 'child' instead.
+     *
+     * @deprecated
+     */
+    term?: Term;
+    values: Literals;
+};
+
+/**
+ * A literal is either a bare value, an untyped literal object, or a typed literal object.
+ *
+ */
+export type Literal = PrimitiveTypeValue | {
+    type: 'literal';
     value: PrimitiveTypeValue;
+    'data-type'?: PrimitiveType;
 };
 
-export type SetExpression = {
-    type: ExpressionType;
-    term: Term;
+/**
+ * Literals is either a bare array of literals or a typed object with an explicit data-type applied to all values.
+ *
+ */
+export type Literals = Array<Literal> | {
+    type: 'literals';
     values: Array<PrimitiveTypeValue>;
+    'data-type': PrimitiveType;
 };
 
-export type Term = Reference | TransformTerm;
+/**
+ * A reference to a field. Either a bound reference (by field ID) or an unbound reference (by name). The context in which an expression is used determines which form is valid.
+ *
+ */
+export type Reference = IdReference | NamedReference;
 
-export type Reference = string;
+/**
+ * A bound reference to a field by field ID.
+ */
+export type IdReference = {
+    type: 'reference';
+    id: number;
+};
 
+/**
+ * An unbound reference to a field by name.
+ */
+export type NamedReference = {
+    type: 'reference';
+    name: string;
+};
+
+/**
+ * A function application on zero or more value expressions or predicates.
+ *
+ */
+export type Apply = {
+    type: 'apply';
+    function: string | CatalogObjectIdentifier | {
+        catalog?: string;
+        identifier: CatalogObjectIdentifier;
+    };
+    arguments: Array<FunctionArgument>;
+};
+
+export type FunctionArgument = ValueExpression | Predicate;
+
+/**
+ * Deprecated. Legacy term form used by older REST predicates. Use Reference or Apply instead.
+ *
+ *
+ * @deprecated
+ */
+export type Term = TermReference | TransformTerm;
+
+/**
+ * Deprecated string-form field reference used in older REST predicates. Use Reference (IdReference or NamedReference) instead.
+ *
+ *
+ * @deprecated
+ */
+export type TermReference = string;
+
+/**
+ * Deprecated. Legacy transform-applied-to-a-term form. Use Apply with a Reference argument instead.
+ *
+ *
+ * @deprecated
+ */
 export type TransformTerm = {
     type: 'transform';
     transform: Transform;
-    term: Reference;
+    term: TermReference;
 };
 
 export type Transform = string;
@@ -347,21 +483,21 @@ export type BaseUpdate = {
 export type AssignUuidUpdate = Omit<BaseUpdate, 'action'> & {
     action: 'assign-uuid';
 } & {
-    action?: 'assign-uuid';
+    action: 'assign-uuid';
     uuid: string;
 };
 
 export type UpgradeFormatVersionUpdate = Omit<BaseUpdate, 'action'> & {
     action: 'upgrade-format-version';
 } & {
-    action?: 'upgrade-format-version';
+    action: 'upgrade-format-version';
     'format-version': number;
 };
 
 export type AddSchemaUpdate = Omit<BaseUpdate, 'action'> & {
     action: 'add-schema';
 } & {
-    action?: 'add-schema';
+    action: 'add-schema';
     schema: Schema;
     /**
      * This optional field is **DEPRECATED for REMOVAL** since it more safe to handle this internally, and shouldn't be exposed to the clients.
@@ -375,7 +511,7 @@ export type AddSchemaUpdate = Omit<BaseUpdate, 'action'> & {
 export type SetCurrentSchemaUpdate = Omit<BaseUpdate, 'action'> & {
     action: 'set-current-schema';
 } & {
-    action?: 'set-current-schema';
+    action: 'set-current-schema';
     /**
      * Schema ID to set as current, or -1 to set last added schema
      */
@@ -385,14 +521,14 @@ export type SetCurrentSchemaUpdate = Omit<BaseUpdate, 'action'> & {
 export type AddPartitionSpecUpdate = Omit<BaseUpdate, 'action'> & {
     action: 'add-spec';
 } & {
-    action?: 'add-spec';
+    action: 'add-spec';
     spec: PartitionSpec;
 };
 
 export type SetDefaultSpecUpdate = Omit<BaseUpdate, 'action'> & {
     action: 'set-default-spec';
 } & {
-    action?: 'set-default-spec';
+    action: 'set-default-spec';
     /**
      * Partition spec ID to set as the default, or -1 to set last added spec
      */
@@ -402,14 +538,14 @@ export type SetDefaultSpecUpdate = Omit<BaseUpdate, 'action'> & {
 export type AddSortOrderUpdate = Omit<BaseUpdate, 'action'> & {
     action: 'add-sort-order';
 } & {
-    action?: 'add-sort-order';
+    action: 'add-sort-order';
     'sort-order': SortOrder;
 };
 
 export type SetDefaultSortOrderUpdate = Omit<BaseUpdate, 'action'> & {
     action: 'set-default-sort-order';
 } & {
-    action?: 'set-default-sort-order';
+    action: 'set-default-sort-order';
     /**
      * Sort order ID to set as the default, or -1 to set last added sort order
      */
@@ -419,42 +555,42 @@ export type SetDefaultSortOrderUpdate = Omit<BaseUpdate, 'action'> & {
 export type AddSnapshotUpdate = Omit<BaseUpdate, 'action'> & {
     action: 'add-snapshot';
 } & {
-    action?: 'add-snapshot';
+    action: 'add-snapshot';
     snapshot: Snapshot;
 };
 
 export type SetSnapshotRefUpdate = Omit<BaseUpdate, 'action'> & SnapshotReference & {
     action: 'set-snapshot-ref';
 } & {
-    action?: 'set-snapshot-ref';
+    action: 'set-snapshot-ref';
     'ref-name': string;
 };
 
 export type RemoveSnapshotsUpdate = Omit<BaseUpdate, 'action'> & {
     action: 'remove-snapshots';
 } & {
-    action?: 'remove-snapshots';
+    action: 'remove-snapshots';
     'snapshot-ids': Array<number>;
 };
 
 export type RemoveSnapshotRefUpdate = Omit<BaseUpdate, 'action'> & {
     action: 'remove-snapshot-ref';
 } & {
-    action?: 'remove-snapshot-ref';
+    action: 'remove-snapshot-ref';
     'ref-name': string;
 };
 
 export type SetLocationUpdate = Omit<BaseUpdate, 'action'> & {
     action: 'set-location';
 } & {
-    action?: 'set-location';
+    action: 'set-location';
     location: string;
 };
 
 export type SetPropertiesUpdate = Omit<BaseUpdate, 'action'> & {
     action: 'set-properties';
 } & {
-    action?: 'set-properties';
+    action: 'set-properties';
     updates: {
         [key: string]: string;
     };
@@ -463,21 +599,21 @@ export type SetPropertiesUpdate = Omit<BaseUpdate, 'action'> & {
 export type RemovePropertiesUpdate = Omit<BaseUpdate, 'action'> & {
     action: 'remove-properties';
 } & {
-    action?: 'remove-properties';
+    action: 'remove-properties';
     removals: Array<string>;
 };
 
 export type AddViewVersionUpdate = Omit<BaseUpdate, 'action'> & {
     action: 'add-view-version';
 } & {
-    action?: 'add-view-version';
+    action: 'add-view-version';
     'view-version': ViewVersion;
 };
 
 export type SetCurrentViewVersionUpdate = Omit<BaseUpdate, 'action'> & {
     action: 'set-current-view-version';
 } & {
-    action?: 'set-current-view-version';
+    action: 'set-current-view-version';
     /**
      * The view version id to set as current, or -1 to set last added view version id
      */
@@ -487,7 +623,7 @@ export type SetCurrentViewVersionUpdate = Omit<BaseUpdate, 'action'> & {
 export type SetStatisticsUpdate = Omit<BaseUpdate, 'action'> & {
     action: 'set-statistics';
 } & {
-    action?: 'set-statistics';
+    action: 'set-statistics';
     /**
      * This optional field is **DEPRECATED for REMOVAL** since it contains redundant information. Clients should use the `statistics.snapshot-id` field instead.
      *
@@ -500,53 +636,53 @@ export type SetStatisticsUpdate = Omit<BaseUpdate, 'action'> & {
 export type RemoveStatisticsUpdate = Omit<BaseUpdate, 'action'> & {
     action: 'remove-statistics';
 } & {
-    action?: 'remove-statistics';
+    action: 'remove-statistics';
     'snapshot-id': number;
 };
 
 export type SetPartitionStatisticsUpdate = Omit<BaseUpdate, 'action'> & {
     action: 'set-partition-statistics';
 } & {
-    action?: 'set-partition-statistics';
+    action: 'set-partition-statistics';
     'partition-statistics': PartitionStatisticsFile;
 };
 
 export type RemovePartitionStatisticsUpdate = Omit<BaseUpdate, 'action'> & {
     action: 'remove-partition-statistics';
 } & {
-    action?: 'remove-partition-statistics';
+    action: 'remove-partition-statistics';
     'snapshot-id': number;
 };
 
 export type RemovePartitionSpecsUpdate = Omit<BaseUpdate, 'action'> & {
     action: 'remove-partition-specs';
 } & {
-    action?: 'remove-partition-specs';
+    action: 'remove-partition-specs';
     'spec-ids': Array<number>;
 };
 
 export type RemoveSchemasUpdate = Omit<BaseUpdate, 'action'> & {
     action: 'remove-schemas';
 } & {
-    action?: 'remove-schemas';
+    action: 'remove-schemas';
     'schema-ids': Array<number>;
 };
 
 export type AddEncryptionKeyUpdate = Omit<BaseUpdate, 'action'> & {
     action: 'add-encryption-key';
 } & {
-    action?: 'add-encryption-key';
+    action: 'add-encryption-key';
     'encryption-key': EncryptedKey;
 };
 
 export type RemoveEncryptionKeyUpdate = Omit<BaseUpdate, 'action'> & {
     action: 'remove-encryption-key';
 } & {
-    action?: 'remove-encryption-key';
+    action: 'remove-encryption-key';
     'key-id': string;
 };
 
-export type TableUpdate = AssignUuidUpdate | UpgradeFormatVersionUpdate | AddSchemaUpdate | SetCurrentSchemaUpdate | AddPartitionSpecUpdate | SetDefaultSpecUpdate | AddSortOrderUpdate | SetDefaultSortOrderUpdate | AddSnapshotUpdate | SetSnapshotRefUpdate | RemoveSnapshotsUpdate | RemoveSnapshotRefUpdate | SetLocationUpdate | SetPropertiesUpdate | RemovePropertiesUpdate | SetStatisticsUpdate | RemoveStatisticsUpdate | RemovePartitionSpecsUpdate | RemoveSchemasUpdate | AddEncryptionKeyUpdate | RemoveEncryptionKeyUpdate;
+export type TableUpdate = AssignUuidUpdate | UpgradeFormatVersionUpdate | AddSchemaUpdate | SetCurrentSchemaUpdate | AddPartitionSpecUpdate | SetDefaultSpecUpdate | AddSortOrderUpdate | SetDefaultSortOrderUpdate | AddSnapshotUpdate | SetSnapshotRefUpdate | RemoveSnapshotsUpdate | RemoveSnapshotRefUpdate | SetLocationUpdate | SetPropertiesUpdate | RemovePropertiesUpdate | SetStatisticsUpdate | RemoveStatisticsUpdate | SetPartitionStatisticsUpdate | RemovePartitionStatisticsUpdate | RemovePartitionSpecsUpdate | RemoveSchemasUpdate | AddEncryptionKeyUpdate | RemoveEncryptionKeyUpdate;
 
 export type ViewUpdate = AssignUuidUpdate | UpgradeFormatVersionUpdate | AddSchemaUpdate | SetLocationUpdate | SetPropertiesUpdate | RemovePropertiesUpdate | AddViewVersionUpdate | SetCurrentViewVersionUpdate;
 
@@ -582,7 +718,7 @@ export type AssertTableUuid = Omit<TableRequirement, 'type'> & {
 export type AssertRefSnapshotId = Omit<TableRequirement, 'type'> & {
     type: 'assert-ref-snapshot-id';
 } & {
-    type?: 'assert-ref-snapshot-id';
+    type: 'assert-ref-snapshot-id';
     ref: string;
     'snapshot-id': number;
 };
@@ -593,7 +729,7 @@ export type AssertRefSnapshotId = Omit<TableRequirement, 'type'> & {
 export type AssertLastAssignedFieldId = Omit<TableRequirement, 'type'> & {
     type: 'assert-last-assigned-field-id';
 } & {
-    type?: 'assert-last-assigned-field-id';
+    type: 'assert-last-assigned-field-id';
     'last-assigned-field-id': number;
 };
 
@@ -603,7 +739,7 @@ export type AssertLastAssignedFieldId = Omit<TableRequirement, 'type'> & {
 export type AssertCurrentSchemaId = Omit<TableRequirement, 'type'> & {
     type: 'assert-current-schema-id';
 } & {
-    type?: 'assert-current-schema-id';
+    type: 'assert-current-schema-id';
     'current-schema-id': number;
 };
 
@@ -613,7 +749,7 @@ export type AssertCurrentSchemaId = Omit<TableRequirement, 'type'> & {
 export type AssertLastAssignedPartitionId = Omit<TableRequirement, 'type'> & {
     type: 'assert-last-assigned-partition-id';
 } & {
-    type?: 'assert-last-assigned-partition-id';
+    type: 'assert-last-assigned-partition-id';
     'last-assigned-partition-id': number;
 };
 
@@ -623,7 +759,7 @@ export type AssertLastAssignedPartitionId = Omit<TableRequirement, 'type'> & {
 export type AssertDefaultSpecId = Omit<TableRequirement, 'type'> & {
     type: 'assert-default-spec-id';
 } & {
-    type?: 'assert-default-spec-id';
+    type: 'assert-default-spec-id';
     'default-spec-id': number;
 };
 
@@ -633,13 +769,11 @@ export type AssertDefaultSpecId = Omit<TableRequirement, 'type'> & {
 export type AssertDefaultSortOrderId = Omit<TableRequirement, 'type'> & {
     type: 'assert-default-sort-order-id';
 } & {
-    type?: 'assert-default-sort-order-id';
+    type: 'assert-default-sort-order-id';
     'default-sort-order-id': number;
 };
 
-export type ViewRequirement = {
-    type: 'assert-view-uuid';
-} & AssertViewUuid;
+export type ViewRequirement = AssertViewUuid;
 
 /**
  * The view UUID must match the requirement's `uuid`
@@ -659,8 +793,269 @@ export type StorageCredential = {
     };
 };
 
+/**
+ * Read restrictions for a table.
+ * A reader evaluates the row filter against original, untransformed column values, then applies required-column-projections to the surviving rows. Each action must produce a value of the same type as the input column. If a reader that supports read-restrictions cannot apply any returned restriction (a filter expression or an action), it must fail the query and must not silently return raw, partial, or empty results.
+ * A missing or empty ReadRestrictions object (no required-column-projections and no required-row-filter) imposes no restrictions.
+ *
+ */
+export type ReadRestrictions = {
+    /**
+     * A list of columns that require specific actions to be applied when reading. A server must not return an action for a column whose type is not listed in that action's "Applicable to" set. If absent or empty, no required actions apply; columns not listed are not subject to any required action.
+     * 1. For each column listed, the reader must apply the specified action before
+     *
+     * returning values for that column.
+     *
+     * 2. The reader must replace all output references to the column with the result
+     *
+     * of the action, presenting the result under the original field-id. For
+     * example, if the action for field-id `9` is mask-alphanum, the reader must
+     * return the masked value as field-id `9` in the query output.
+     *
+     * 3. A server must not return more than one projection for the same field-id
+     *
+     * in required-column-projections. If a duplicate field-id appears, the reader
+     * must fail the query.
+     *
+     * 4. A server must not return a projection that targets a map's key field-id;
+     *
+     * a reader that receives one must fail the query. Applying an action to keys
+     * can produce duplicate or null keys, which readers silently coalesce or
+     * reject, causing data loss.
+     *
+     * 5. A reader must enforce projections on the columns it is actually reading.
+     *
+     * Projections referencing columns that are not being read do not apply.
+     *
+     * 6. A server must not return projections on both a nested-typed field
+     *
+     * (struct, list, or map) and any field-id nested within it at any depth.
+     * A reader that receives such a response must fail the query.
+     *
+     */
+    'required-column-projections'?: Array<Action>;
+    /**
+     * An expression that limits which rows the reader may return.
+     * 1. The expression must evaluate to a boolean (TRUE or FALSE; Iceberg predicates
+     *
+     * never produce NULL). A reader must discard any row for which the filter
+     * evaluates to FALSE, and no information derived from discarded rows may be
+     * included in the query result.
+     *
+     * 2. If this property is absent, null, or always true then no mandatory filtering is required.
+     * 3. Column references within the expression must use field IDs (IdReference),
+     *
+     * not column names. This ensures the filter remains valid across column renames,
+     * consistent with required-column-projections which also reference columns by field-id.
+     *
+     */
+    'required-row-filter'?: Predicate;
+};
+
+export type Action = {
+    action: string;
+    /**
+     * Field ID of the column being projected.
+     */
+    'field-id': number;
+};
+
+/**
+ * Redacts the column value using the following rules to transform Unicode code points:
+ * - Digits (U+0030–U+0039, 0-9) are replaced with 'n' - The following punctuation characters are kept as-is:
+ *
+ * U+0028 '('  LEFT PARENTHESIS
+ * U+0029 ')'  RIGHT PARENTHESIS
+ * U+002C ','  COMMA
+ * U+002E '.'  FULL STOP
+ * U+002D '-'  HYPHEN-MINUS
+ * U+0040 '@'  COMMERCIAL AT
+ * - All other Unicode characters (including letters, whitespace, and any punctuation
+ *
+ * not listed above) are replaced with 'x'
+ *
+ * For example: "iceberg16112018@apache.org" -> "xxxxxxxnnnnnnnn@xxxxxx.xxx"
+ * NULL input is preserved (NULL -> NULL).
+ * Applicable to: string
+ *
+ */
+export type MaskAlphanum = Omit<Action, 'action'> & {
+    action: 'mask-alphanum';
+} & {
+    action?: 'mask-alphanum';
+};
+
+/**
+ * Replaces the column value with a type-specific fixed value. Readers must use exactly the values listed below to ensure consistency across implementations.
+ * Fixed values by type: - boolean: false - int: 0 - long: 0 - float: 0.0 - double: 0.0 - decimal(p, s): 0 (the unscaled value is 0) - string: "XXXXXXXX" - date: 1970-01-01 - time: 00:00:00 - timestamp: 1970-01-01T00:00:00 - timestamptz: 1970-01-01T00:00:00+00:00 - timestamp_ns: 1970-01-01T00:00:00.000000000 - timestamptz_ns: 1970-01-01T00:00:00.000000000+00:00 - uuid: 00000000-0000-0000-0000-000000000000 - fixed(n): n zero bytes - binary: empty byte sequence - variant: an empty variant object - list: empty list [] - map: empty map {} - struct: struct with each field set to its type-specific default (applied recursively)
+ * NULL input is also replaced with the type-specific fixed value; NULL is not preserved.
+ * Applicable to: the types with a fixed value defined above. A server must not return mask-to-fixed-value for any other type.
+ *
+ */
+export type MaskToFixedValue = Omit<Action, 'action'> & {
+    action: 'mask-to-fixed-value';
+} & {
+    action?: 'mask-to-fixed-value';
+};
+
+/**
+ * Replaces the column value with NULL. NULL input is preserved (NULL -> NULL).
+ * Applicable to: all optional types. A server must not return replace-with-null for a required (non-nullable) field; a reader that receives one must fail the query.
+ *
+ */
+export type ReplaceWithNull = Omit<Action, 'action'> & {
+    action: 'replace-with-null';
+} & {
+    action?: 'replace-with-null';
+};
+
+/**
+ * Preserves the first 4 Unicode code points of the column value and redacts the remainder using mask-alphanum rules (see MaskAlphanum for the exact character rules). Values with 4 or fewer Unicode code points are returned unchanged.
+ * For example: "iceberg16112018@apache.org" -> "icebxxxnnnnnnnn@xxxxxx.xxx"
+ * NULL input is preserved (NULL -> NULL).
+ * Applicable to: string
+ *
+ */
+export type ShowFirst4 = Omit<Action, 'action'> & {
+    action: 'show-first-4';
+} & {
+    action?: 'show-first-4';
+};
+
+/**
+ * Redacts all Unicode code points except the last 4 using mask-alphanum rules (see MaskAlphanum for the exact character rules). Values with 4 or fewer Unicode code points are returned unchanged.
+ * For example: "4111-1111-1111-4444" -> "nnnn-nnnn-nnnn-4444"
+ * NULL input is preserved (NULL -> NULL).
+ * Applicable to: string
+ *
+ */
+export type ShowLast4 = Omit<Action, 'action'> & {
+    action: 'show-last-4';
+} & {
+    action?: 'show-last-4';
+};
+
+/**
+ * Truncates the column value to year precision, setting month, day, and time components to their minimum values. The output type matches the input type.
+ * For example: 2024-07-15 -> 2024-01-01 For timestamptz and timestamptz_ns, truncation is performed in UTC.
+ * NULL input is preserved (NULL -> NULL).
+ * Applicable to: date, timestamp, timestamptz, timestamp_ns, timestamptz_ns
+ *
+ */
+export type TruncateToYear = Omit<Action, 'action'> & {
+    action: 'truncate-to-year';
+} & {
+    action?: 'truncate-to-year';
+};
+
+/**
+ * Truncates the column value to year and month precision, setting day and time components to their minimum values. The output type matches the input type.
+ * For example: 2024-07-15 -> 2024-07-01 For timestamptz and timestamptz_ns, truncation is performed in UTC.
+ * NULL input is preserved (NULL -> NULL).
+ * Applicable to: date, timestamp, timestamptz, timestamp_ns, timestamptz_ns
+ *
+ */
+export type TruncateToMonth = Omit<Action, 'action'> & {
+    action: 'truncate-to-month';
+} & {
+    action?: 'truncate-to-month';
+};
+
+/**
+ * Applies SHA-256. Deterministic across all queries
+ * and readers: the same input always produces the same output.
+ *
+ * Input-to-bytes encoding by type:
+ * - string: UTF-8 encoded bytes
+ * - int: 4 bytes, little-endian
+ * - long: 8 bytes, little-endian
+ * - binary: raw bytes as-is
+ *
+ * Output encoding by type:
+ * - string: 64-character lowercase hexadecimal string
+ * - int: first 4 bytes of the digest, read as a little-endian int
+ * - long: first 8 bytes of the digest, read as a little-endian long
+ * - binary: the full 32-byte raw SHA-256 digest
+ *
+ * NULL input is preserved (NULL -> NULL).
+ *
+ * Applicable to: string, int, long, binary
+ *
+ */
+export type Sha256Global = Omit<Action, 'action'> & {
+    action: 'sha-256-global';
+} & {
+    action?: 'sha-256-global';
+};
+
+/**
+ * Applies SHA-256 with a per-query random salt, making the output non-deterministic
+ * across queries while remaining consistent within a single query. The definition
+ * of a query is left to the implementation.
+ *
+ * The reader must generate a cryptographically random salt of at least 16 bytes for each query.
+ *
+ * For each column value, the reader must encode the value to bytes using
+ * sha-256-global's input rules, prepend the per-query salt, and compute
+ * SHA-256 over the result.
+ *
+ * Output encoding follows the same rules as sha-256-global.
+ *
+ * NULL input is preserved (NULL -> NULL).
+ *
+ * Applicable to: string, int, long, binary
+ *
+ */
+export type Sha256QueryLocal = Omit<Action, 'action'> & {
+    action: 'sha-256-query-local';
+} & {
+    action?: 'sha-256-query-local';
+};
+
 export type LoadCredentialsResponse = {
     'storage-credentials': Array<StorageCredential>;
+};
+
+/**
+ * Flat key-value labels attached to the object (table, view, ...) as a whole.
+ */
+export type CatalogObjectLabels = {
+    [key: string]: string;
+};
+
+/**
+ * Labels attached to a single field, identified by field-id.
+ */
+export type FieldLabels = {
+    /**
+     * Field ID from the schema of the table or view
+     */
+    'field-id': number;
+    /**
+     * Flat key-value labels for this field
+     */
+    labels: {
+        [key: string]: string;
+    };
+};
+
+/**
+ * Catalog-provided metadata enrichment (for example ownership,
+ * classification, or cost attribution) returned with a table or view.
+ * Labels are catalog-provided and optional; clients may ignore them, and
+ * may cache them following the response ETag.
+ * The spec does not require how a catalog produces or stores labels, nor
+ * whether they are persisted or versioned. `object-labels` carries
+ * labels for the object as a whole; `fields` carries per-field labels,
+ * each identified by field-id.
+ *
+ */
+export type Labels = {
+    'object-labels'?: CatalogObjectLabels;
+    /**
+     * Field-level labels. Each entry identifies its field by field-id.
+     */
+    fields?: Array<FieldLabels>;
 };
 
 /**
@@ -687,13 +1082,25 @@ export type LoadCredentialsResponse = {
  * - `s3.access-key-id`: id for credentials that provide access to the data in S3
  * - `s3.secret-access-key`: secret for credentials that provide access to data in S3
  * - `s3.session-token`: if present, this value should be used for as the session token
- * - `s3.remote-signing-enabled`: if `true` remote signing should be performed as described in the `s3-signer-open-api.yaml` specification
+ * - `s3.remote-signing-enabled`: if `true` remote signing should be performed as described in the `RemoteSignRequest` schema section of this spec document.
  * - `s3.cross-region-access-enabled`: if `true`, S3 Cross-Region bucket access is enabled
  *
  * ## Storage Credentials
  *
  * Credentials for ADLS / GCS / S3 / ... are provided through the `storage-credentials` field.
  * Clients must first check whether the respective credentials exist in the `storage-credentials` field before checking the `config` for credentials.
+ *
+ * ## Remote Signing
+ *
+ * If remote signing for a specific storage provider is enabled, the server SHOULD use the `remote-signing-config`
+ * field to communicate all signer client settings. When the `remote-signing-config` field is present, clients
+ * SHOULD respect the provided configuration.
+ *
+ * For backward compatibility, the following `config` properties are still supported but **DEPRECATED** and SHOULD NOT be used by clients able to consume the remote signing configuration:
+ * - `signer.endpoint` **DEPRECATED**.: the remote signer endpoint. Can either be a relative path (to be resolved against `signer.uri`) or an absolute URI.
+ * - `signer.uri` **DEPRECATED**.: the base URI to resolve `signer.endpoint` against. Only meaningful if `signer.endpoint` is a relative path. Defaults to the catalog's base URI if not set.
+ * If any of these properties is present, clients SHOULD use them to compute the actual remote signing endpoint URI to contact.
+ * If none of these properties is present, clients SHOULD contact the default remote signing endpoint using the catalog's base URI.
  *
  */
 export type LoadTableResult = {
@@ -706,6 +1113,9 @@ export type LoadTableResult = {
         [key: string]: string;
     };
     'storage-credentials'?: Array<StorageCredential>;
+    'remote-signing-config'?: RemoteSigningConfig;
+    'read-restrictions'?: ReadRestrictions;
+    labels?: Labels;
 };
 
 /**
@@ -844,6 +1254,17 @@ export type RegisterTableRequest = {
     overwrite?: boolean;
 };
 
+/**
+ * Last metadata location and the corresponding table metadata for the table that was successfully unregistered and is no longer tracked by the catalog.
+ */
+export type UnregisterTableResult = {
+    /**
+     * The last metadata location for the table at the time it was unregistered.
+     */
+    'metadata-location': string;
+    metadata: TableMetadata;
+};
+
 export type CreateViewRequest = {
     name: string;
     location?: string;
@@ -878,6 +1299,12 @@ export type LoadViewResult = {
     config?: {
         [key: string]: string;
     };
+    labels?: Labels;
+};
+
+export type RegisterViewRequest = {
+    name: string;
+    'metadata-location': string;
 };
 
 /**
@@ -969,7 +1396,7 @@ export type ReportMetricsRequest = (ScanReport | CommitReport) & {
 export type ScanReport = {
     'table-name': string;
     'snapshot-id': number;
-    filter: Expression;
+    filter: Predicate;
     'schema-id': number;
     'projected-field-ids': Array<number>;
     'projected-field-names': Array<string>;
@@ -1067,11 +1494,214 @@ export type ListTablesResponse = {
     'protection-status'?: Array<boolean>;
 };
 
+export type ListFunctionsResponse = {
+    'next-page-token'?: PageToken;
+    identifiers?: Array<CatalogObjectIdentifier>;
+};
+
 export type ListNamespacesResponse = {
     'next-page-token'?: PageToken;
     namespaces?: Array<Namespace>;
     'namespace-uuids'?: Array<string>;
     'protection-status'?: Array<boolean>;
+};
+
+/**
+ * Result returned when a function is loaded from the catalog.
+ *
+ * The function metadata JSON is returned in the `metadata` field. The location of the metadata
+ * file is returned in the `metadata-location` field, if available.
+ *
+ */
+export type LoadFunctionResult = {
+    'metadata-location'?: string;
+    metadata: FunctionMetadata;
+};
+
+/**
+ * Portable UDF metadata format.
+ *
+ * Each function is represented by a self-contained metadata file. The `format-version` field
+ * identifies the UDF metadata format.
+ *
+ */
+export type FunctionMetadata = {
+    /**
+     * A UUID that identifies this UDF, generated once at creation.
+     */
+    'function-uuid': string;
+    /**
+     * UDF specification format version (must be 1).
+     */
+    'format-version': number;
+    /**
+     * List of function definition entities.
+     */
+    definitions: Array<FunctionDefinition>;
+    /**
+     * History of versions within the function's definitions.
+     */
+    'definition-log': Array<FunctionDefinitionLogEntry>;
+    /**
+     * The function's base location. This is used to store function metadata files.
+     */
+    location?: string;
+    /**
+     * A string-to-string map of properties.
+     */
+    properties?: {
+        [key: string]: string;
+    };
+    /**
+     * Whether it is a secure function.
+     */
+    secure?: boolean;
+    /**
+     * Documentation string.
+     */
+    doc?: string;
+};
+
+export type FunctionDefinition = {
+    /**
+     * A canonical string derived from the parameter types, formatted as a comma-separated list with no spaces.
+     */
+    'definition-id': string;
+    /**
+     * A user-assignable name for this definition that must be unique among all definitions within the UDF metadata.
+     */
+    'specific-name'?: string;
+    /**
+     * Ordered list of function parameters. Invocation order must match this list.
+     */
+    parameters: Array<FunctionParameter>;
+    'return-type': FunctionDataType;
+    /**
+     * A hint to indicate whether the return value is nullable or not.
+     */
+    'return-nullable'?: boolean;
+    /**
+     * Versioned implementations of this definition.
+     */
+    versions: Array<FunctionDefinitionVersion>;
+    /**
+     * Identifier of the current version for this definition.
+     */
+    'current-version-id': number;
+    /**
+     * Function type. When set to "udtf", "return-type" must be a struct describing the output schema.
+     */
+    'function-type': 'udf' | 'udtf';
+    /**
+     * Documentation string.
+     */
+    doc?: string;
+};
+
+export type FunctionParameter = {
+    type: FunctionDataType;
+    name: string;
+    /**
+     * Parameter documentation.
+     */
+    doc?: string;
+};
+
+/**
+ * A type for function parameters or return value. It is encoded either as a type string or as a JSON object for nested types (struct, list, map) following the UDF spec Types section.
+ * Primitive and semi-structured type strings are encoded based on the Iceberg type JSON representation (e.g., "int", "string", "timestamp", "decimal(9,2)", "variant"). Type strings must contain no spaces or quote characters.
+ * Nested types are based on the Iceberg type JSON representation, but the UDF spec only requires a subset of fields (e.g., list requires `type` and `element`; map requires `type`, `key`, and `value`; struct requires `type` and `fields`). Any other fields must be ignored.
+ *
+ */
+export type FunctionDataType = string | FunctionListType | FunctionMapType | FunctionStructType;
+
+/**
+ * UDF list type object.
+ */
+export type FunctionListType = {
+    type: 'list';
+    element: FunctionDataType;
+};
+
+/**
+ * UDF map type object.
+ */
+export type FunctionMapType = {
+    type: 'map';
+    key: FunctionDataType;
+    value: FunctionDataType;
+};
+
+/**
+ * UDF struct type object.
+ */
+export type FunctionStructType = {
+    type: 'struct';
+    fields: Array<FunctionStructField>;
+};
+
+/**
+ * UDF struct field.
+ */
+export type FunctionStructField = {
+    name: string;
+    type: FunctionDataType;
+};
+
+export type FunctionDefinitionVersion = {
+    /**
+     * Monotonically increasing identifier of the definition version.
+     */
+    'version-id': number;
+    /**
+     * UDF implementations.
+     */
+    representations: Array<FunctionRepresentation>;
+    /**
+     * Whether the function is deterministic.
+     */
+    deterministic?: boolean;
+    /**
+     * Defines how the UDF behaves when any input parameter is NULL.
+     */
+    'on-null-input'?: 'return-null' | 'call';
+    /**
+     * Creation timestamp of this version (unix epoch millis).
+     */
+    'timestamp-ms': number;
+};
+
+/**
+ * UDF implementation representation.
+ */
+export type FunctionRepresentation = FunctionSqlRepresentation;
+
+export type FunctionSqlRepresentation = {
+    type: 'sql';
+    /**
+     * SQL dialect identifier (e.g., "spark", "trino").
+     */
+    dialect: string;
+    /**
+     * SQL expression text.
+     */
+    sql: string;
+};
+
+export type FunctionDefinitionLogEntry = {
+    /**
+     * Timestamp when the function was updated to use the definition versions.
+     */
+    'timestamp-ms': number;
+    /**
+     * Mapping of each definition to its selected version at this time.
+     */
+    'definition-versions': Array<FunctionDefinitionVersionRef>;
+};
+
+export type FunctionDefinitionVersionRef = {
+    'definition-id': string;
+    'version-id': number;
 };
 
 export type UpdateNamespacePropertiesResponse = {
@@ -1191,6 +1821,13 @@ export type CountMap = {
     values?: Array<LongTypeValue>;
 };
 
+export type FieldStatistics = {
+    /**
+     * Avg value size in memory (uncompressed) in bytes over non-null values to estimate memory consumption
+     */
+    'avg-value-size-in-bytes'?: number;
+};
+
 export type ValueMap = {
     /**
      * List of integer column ids for each corresponding value
@@ -1232,6 +1869,12 @@ export type ContentFile = {
      */
     'split-offsets'?: Array<number>;
     'sort-order-id'?: number;
+    /**
+     * Container struct for per-field metrics structs
+     */
+    'content-stats'?: {
+        [key: string]: FieldStatistics;
+    };
 };
 
 export type DataFile = Omit<ContentFile, 'content'> & {
@@ -1308,9 +1951,9 @@ export type PlanTableScanRequest = {
      */
     select?: Array<FieldName>;
     /**
-     * Expression used to filter the table data
+     * Predicate used to filter the table data
      */
-    filter?: Expression;
+    filter?: Predicate;
     /**
      * The minimum number of rows requested for the scan. This is used as a hint to the server to not have to return more rows than necessary. It is not required for the server to return that many rows since the scan may not produce that many rows. The server can also return more rows than requested.
      */
@@ -1364,7 +2007,61 @@ export type FileScanTask = {
      * An optional filter to be applied to rows in this file scan task.
      * If the residual is not present, the client must produce the residual or use the original filter.
      */
-    'residual-filter'?: Expression;
+    'residual-filter'?: Predicate;
+};
+
+/**
+ * A map of string keys where each key can map to multiple string values.
+ */
+export type MultiValuedMap = {
+    [key: string]: Array<string>;
+};
+
+/**
+ * The request to be signed remotely.
+ */
+export type RemoteSignRequest = {
+    region: string;
+    uri: string;
+    method: 'PUT' | 'GET' | 'HEAD' | 'POST' | 'DELETE' | 'PATCH' | 'OPTIONS';
+    headers: MultiValuedMap;
+    properties?: {
+        [key: string]: string;
+    };
+    /**
+     * Optional body of the request to send to the signing API. This should only be populated for requests where the body of the message contains content which must be validated before a request is signed, such as the S3 DeleteObjects call.
+     */
+    body?: string;
+    /**
+     * The storage provider for which the request is to be signed. The provider should correspond to the scheme used for a storage native URI. For example `s3` for AWS S3 paths. For backwards compatibility, if this is not specified, the provider is assumed to be `s3`.
+     */
+    provider?: string;
+};
+
+/**
+ * The result of a remote request signing operation.
+ */
+export type RemoteSignResult = {
+    uri: string;
+    headers: MultiValuedMap;
+};
+
+/**
+ * Configuration for the remote signer client.
+ */
+export type RemoteSigningConfig = {
+    /**
+     * Static key-value pairs the signer client MUST pass through unchanged in the `properties` field of every `RemoteSignRequest` sent to the signing endpoint.
+     *
+     */
+    properties?: {
+        [key: string]: string;
+    };
+    /**
+     * Static headers the signer client MUST include unchanged in every request to the signing endpoint.
+     *
+     */
+    headers?: MultiValuedMap;
 };
 
 export type SchemaWritable = StructType & {
@@ -1426,7 +2123,7 @@ export type ViewMetadataWritable = {
 export type AddSchemaUpdateWritable = Omit<BaseUpdateWritable, 'action'> & {
     action: 'add-schema';
 } & {
-    action?: 'add-schema';
+    action: 'add-schema';
     schema: SchemaWritable;
     /**
      * This optional field is **DEPRECATED for REMOVAL** since it more safe to handle this internally, and shouldn't be exposed to the clients.
@@ -1440,18 +2137,18 @@ export type AddSchemaUpdateWritable = Omit<BaseUpdateWritable, 'action'> & {
 export type AddPartitionSpecUpdateWritable = Omit<BaseUpdateWritable, 'action'> & {
     action: 'add-spec';
 } & {
-    action?: 'add-spec';
+    action: 'add-spec';
     spec: PartitionSpecWritable;
 };
 
 export type AddSortOrderUpdateWritable = Omit<BaseUpdateWritable, 'action'> & {
     action: 'add-sort-order';
 } & {
-    action?: 'add-sort-order';
+    action: 'add-sort-order';
     'sort-order': SortOrderWritable;
 };
 
-export type TableUpdateWritable = AssignUuidUpdate | UpgradeFormatVersionUpdate | AddSchemaUpdateWritable | SetCurrentSchemaUpdate | AddPartitionSpecUpdateWritable | SetDefaultSpecUpdate | AddSortOrderUpdateWritable | SetDefaultSortOrderUpdate | AddSnapshotUpdate | SetSnapshotRefUpdate | RemoveSnapshotsUpdate | RemoveSnapshotRefUpdate | SetLocationUpdate | SetPropertiesUpdate | RemovePropertiesUpdate | SetStatisticsUpdate | RemoveStatisticsUpdate | RemovePartitionSpecsUpdate | RemoveSchemasUpdate | AddEncryptionKeyUpdate | RemoveEncryptionKeyUpdate;
+export type TableUpdateWritable = AssignUuidUpdate | UpgradeFormatVersionUpdate | AddSchemaUpdateWritable | SetCurrentSchemaUpdate | AddPartitionSpecUpdateWritable | SetDefaultSpecUpdate | AddSortOrderUpdateWritable | SetDefaultSortOrderUpdate | AddSnapshotUpdate | SetSnapshotRefUpdate | RemoveSnapshotsUpdate | RemoveSnapshotRefUpdate | SetLocationUpdate | SetPropertiesUpdate | RemovePropertiesUpdate | SetStatisticsUpdate | RemoveStatisticsUpdate | SetPartitionStatisticsUpdate | RemovePartitionStatisticsUpdate | RemovePartitionSpecsUpdate | RemoveSchemasUpdate | AddEncryptionKeyUpdate | RemoveEncryptionKeyUpdate;
 
 export type ViewUpdateWritable = AssignUuidUpdate | UpgradeFormatVersionUpdate | AddSchemaUpdateWritable | SetLocationUpdate | SetPropertiesUpdate | RemovePropertiesUpdate | AddViewVersionUpdate | SetCurrentViewVersionUpdate;
 
@@ -1479,13 +2176,25 @@ export type ViewUpdateWritable = AssignUuidUpdate | UpgradeFormatVersionUpdate |
  * - `s3.access-key-id`: id for credentials that provide access to the data in S3
  * - `s3.secret-access-key`: secret for credentials that provide access to data in S3
  * - `s3.session-token`: if present, this value should be used for as the session token
- * - `s3.remote-signing-enabled`: if `true` remote signing should be performed as described in the `s3-signer-open-api.yaml` specification
+ * - `s3.remote-signing-enabled`: if `true` remote signing should be performed as described in the `RemoteSignRequest` schema section of this spec document.
  * - `s3.cross-region-access-enabled`: if `true`, S3 Cross-Region bucket access is enabled
  *
  * ## Storage Credentials
  *
  * Credentials for ADLS / GCS / S3 / ... are provided through the `storage-credentials` field.
  * Clients must first check whether the respective credentials exist in the `storage-credentials` field before checking the `config` for credentials.
+ *
+ * ## Remote Signing
+ *
+ * If remote signing for a specific storage provider is enabled, the server SHOULD use the `remote-signing-config`
+ * field to communicate all signer client settings. When the `remote-signing-config` field is present, clients
+ * SHOULD respect the provided configuration.
+ *
+ * For backward compatibility, the following `config` properties are still supported but **DEPRECATED** and SHOULD NOT be used by clients able to consume the remote signing configuration:
+ * - `signer.endpoint` **DEPRECATED**.: the remote signer endpoint. Can either be a relative path (to be resolved against `signer.uri`) or an absolute URI.
+ * - `signer.uri` **DEPRECATED**.: the base URI to resolve `signer.endpoint` against. Only meaningful if `signer.endpoint` is a relative path. Defaults to the catalog's base URI if not set.
+ * If any of these properties is present, clients SHOULD use them to compute the actual remote signing endpoint URI to contact.
+ * If none of these properties is present, clients SHOULD contact the default remote signing endpoint using the catalog's base URI.
  *
  */
 export type LoadTableResultWritable = {
@@ -1498,6 +2207,9 @@ export type LoadTableResultWritable = {
         [key: string]: string;
     };
     'storage-credentials'?: Array<StorageCredential>;
+    'remote-signing-config'?: RemoteSigningConfig;
+    'read-restrictions'?: ReadRestrictions;
+    labels?: Labels;
 };
 
 export type CommitTableRequestWritable = {
@@ -1534,6 +2246,17 @@ export type CreateTableRequestWritable = {
     };
 };
 
+/**
+ * Last metadata location and the corresponding table metadata for the table that was successfully unregistered and is no longer tracked by the catalog.
+ */
+export type UnregisterTableResultWritable = {
+    /**
+     * The last metadata location for the table at the time it was unregistered.
+     */
+    'metadata-location': string;
+    metadata: TableMetadataWritable;
+};
+
 export type CreateViewRequestWritable = {
     name: string;
     location?: string;
@@ -1568,6 +2291,7 @@ export type LoadViewResultWritable = {
     config?: {
         [key: string]: string;
     };
+    labels?: Labels;
 };
 
 export type CommitTableResponseWritable = {
@@ -1597,6 +2321,11 @@ export type Prefix = string;
 export type Table = string;
 
 /**
+ * A function name
+ */
+export type Function = string;
+
+/**
  * ID used to track a planning request
  */
 export type PlanId = string;
@@ -1608,11 +2337,10 @@ export type View = string;
 
 /**
  * Optional signal to the server that the client supports delegated access via a comma-separated list of access mechanisms.  The server may choose to supply access via any or none of the requested mechanisms.
- * Specific properties and handling for `vended-credentials` is documented in the `LoadTableResult` schema section of this spec document.
- * The protocol and specification for `remote-signing` is documented in the `s3-signer-open-api.yaml` OpenApi spec in the `aws` module.
+ * Specific properties and handling for `vended-credentials` and `remote-signing` are documented in the `LoadTableResult` schema section of this spec document.
  *
  */
-export type DataAccess = 'vended-credentials' | 'remote-signing';
+export type DataAccess = Array<'vended-credentials' | 'remote-signing'>;
 
 export type PageToken2 = PageToken;
 
@@ -1683,6 +2411,10 @@ export type GetConfigErrors = {
      * Forbidden. Authenticated user does not have the necessary permissions.
      */
     403: IcebergErrorResponse;
+    /**
+     * Not Found - Warehouse provided in the `warehouse` query parameter is not found.
+     */
+    404: IcebergErrorResponse;
     /**
      * This is an optional status response type that the REST Catalog can issue when the token has expired. The client MAY request a new access token and retry the request. 401 UnauthorizedResponse SHOULD be preferred over this response type on token expiry.
      */
@@ -1936,15 +2668,15 @@ export type DropNamespaceData = {
     };
     query?: {
         /**
-         * If force and recursive are set to true, immediately delete all contents of the namespace without considering soft-delete policies. Force has no effect without recursive=true.
+         * If true, ignore the protection of the namespace and, with `recursive=true`, of everything in it.
          */
         force?: boolean;
         /**
-         * Delete a namespace and its contents. This means all tables, views, and namespaces under this namespace will be deleted. The namespace itself will also be deleted. If the warehouse containing the namespace is configured with a soft-deletion profile, the `force` flag has to be provided. The deletion will not be a soft-deletion. Every table, view and namespace will be gone as soon as this call returns. Depending on whether the `purge` flag was set to true, the data will be queued for deletion too. Any pending `tabular_expiration` will be cancelled. If there is a running `tabular_expiration`, this call will fail with a `409 Conflict` error.
+         * Delete a namespace and its contents. This means all tables, views, generic tables and namespaces under this namespace will be deleted. The namespace itself will also be deleted. If the warehouse containing the namespace is configured with a soft-deletion profile, `recursive=true` needs the `force` flag, and the caller needs permission to change the soft-deletion settings of the warehouse, also when the namespace is empty. Deleting an empty namespace without `recursive=true` needs neither, unless the namespace is protected, which needs `force`. The deletion will not be a soft-deletion. Every table, view, generic table and namespace will be gone as soon as this call returns, including tables, views and generic tables that were dropped before and wait for soft-deletion expiration. The `purge` parameter describes which files are queued for deletion.
          */
         recursive?: boolean;
         /**
-         * If recursive is true, also deletes table and view data. If false, only metadata is dropped from the catalog, table location remains untouched. Defaults to true for all tables managed by Lakekeeper.
+         * If true, also delete data. On ADLS Gen2 and OneLake, empty directories of the dropped namespaces are removed. With `recursive=true`, the files of the tables, views and generic tables in the namespace are queued for deletion. The files of tables, views and generic tables that were dropped before and wait for soft-deletion expiration are queued for deletion only if they were dropped with purge (`purgeRequested` true or not set), whatever the value of `purge`.
          */
         purge?: boolean;
     };
@@ -1969,7 +2701,7 @@ export type DropNamespaceErrors = {
      */
     404: IcebergErrorResponse;
     /**
-     * Not Empty - Namespace to delete is not empty.
+     * Conflict - the namespace cannot be deleted. Either it is not empty and `recursive=true` was not set (NamespaceNotEmptyException), or it or something in it is protected and `force` was not set (NamespaceProtected, ChildNamespaceProtected, ChildTabularProtected).
      */
     409: IcebergErrorResponse;
     /**
@@ -2290,11 +3022,10 @@ export type CreateTableData = {
     headers?: {
         /**
          * Optional signal to the server that the client supports delegated access via a comma-separated list of access mechanisms.  The server may choose to supply access via any or none of the requested mechanisms.
-         * Specific properties and handling for `vended-credentials` is documented in the `LoadTableResult` schema section of this spec document.
-         * The protocol and specification for `remote-signing` is documented in the `s3-signer-open-api.yaml` OpenApi spec in the `aws` module.
+         * Specific properties and handling for `vended-credentials` and `remote-signing` are documented in the `LoadTableResult` schema section of this spec document.
          *
          */
-        'X-Iceberg-Access-Delegation'?: 'vended-credentials' | 'remote-signing';
+        'X-Iceberg-Access-Delegation'?: Array<'vended-credentials' | 'remote-signing'>;
         /**
          * Optional client-provided idempotency key for safe request retries.
          *
@@ -2350,7 +3081,7 @@ export type CreateTableErrors = {
      */
     404: IcebergErrorResponse;
     /**
-     * Conflict - The table already exists
+     * Conflict - The identifier already exists as a table or view
      */
     409: IcebergErrorResponse;
     /**
@@ -2379,16 +3110,143 @@ export type CreateTableResponses = {
 
 export type CreateTableResponse = CreateTableResponses[keyof CreateTableResponses];
 
+export type ListFunctionsData = {
+    body?: never;
+    path: {
+        /**
+         * An optional prefix in the path
+         */
+        prefix: string;
+        /**
+         * A namespace identifier as a single string. Multipart namespace parts must be separated by the namespace separator as indicated via the /config override `namespace-separator`, which defaults to the unit separator `0x1F` byte (url encoded `%1F`). To be compatible with older clients, servers must use both the advertised separator and `0x1F` as valid separators when decoding namespaces. The `namespace-separator` should be provided in a url encoded form.
+         */
+        namespace: string;
+    };
+    query?: {
+        pageToken?: PageToken;
+        /**
+         * For servers that support pagination, this signals an upper bound of the number of results that a client will receive. For servers that do not support pagination, clients may receive results larger than the indicated `pageSize`.
+         */
+        pageSize?: number;
+    };
+    url: '/v1/{prefix}/namespaces/{namespace}/functions';
+};
+
+export type ListFunctionsErrors = {
+    /**
+     * Indicates a bad request error. It could be caused by an unexpected request body format or other forms of request validation failure, such as invalid json. Usually serves application/json content, although in some cases simple text/plain content might be returned by the server's middleware.
+     */
+    400: IcebergErrorResponse;
+    /**
+     * Unauthorized. The REST Catalog SHOULD respond with the 401 UnauthorizedResponse when the access token provided is expired, revoked, malformed, or invalid for other reasons. The client MAY request a new access token and retry the request.
+     */
+    401: IcebergErrorResponse;
+    /**
+     * Forbidden. Authenticated user does not have the necessary permissions.
+     */
+    403: IcebergErrorResponse;
+    /**
+     * Not Found - The namespace specified does not exist
+     */
+    404: IcebergErrorResponse;
+    /**
+     * This is an optional status response type that the REST Catalog can issue when the token has expired. The client MAY request a new access token and retry the request. 401 UnauthorizedResponse SHOULD be preferred over this response type on token expiry.
+     */
+    419: IcebergErrorResponse;
+    /**
+     * The service is not ready to handle the request, request could have been partially processed.
+     * The service may additionally send a Retry-After header to indicate when to retry, a non idempotent request should only be retried by the client when the Retry-After header is present.
+     */
+    503: IcebergErrorResponse;
+    /**
+     * A server-side problem that might not be addressable from the client side. Used for server 5xx errors without more specific documentation in individual routes.
+     */
+    '5XX': IcebergErrorResponse;
+};
+
+export type ListFunctionsError = ListFunctionsErrors[keyof ListFunctionsErrors];
+
+export type ListFunctionsResponses = {
+    /**
+     * A list of function identifiers
+     */
+    200: ListFunctionsResponse;
+};
+
+export type ListFunctionsResponse2 = ListFunctionsResponses[keyof ListFunctionsResponses];
+
+export type LoadFunctionData = {
+    body?: never;
+    path: {
+        /**
+         * An optional prefix in the path
+         */
+        prefix: string;
+        /**
+         * A namespace identifier as a single string. Multipart namespace parts must be separated by the namespace separator as indicated via the /config override `namespace-separator`, which defaults to the unit separator `0x1F` byte (url encoded `%1F`). To be compatible with older clients, servers must use both the advertised separator and `0x1F` as valid separators when decoding namespaces. The `namespace-separator` should be provided in a url encoded form.
+         */
+        namespace: string;
+        /**
+         * A function name
+         */
+        function: string;
+    };
+    query?: never;
+    url: '/v1/{prefix}/namespaces/{namespace}/functions/{function}';
+};
+
+export type LoadFunctionErrors = {
+    /**
+     * Indicates a bad request error. It could be caused by an unexpected request body format or other forms of request validation failure, such as invalid json. Usually serves application/json content, although in some cases simple text/plain content might be returned by the server's middleware.
+     */
+    400: IcebergErrorResponse;
+    /**
+     * Unauthorized. The REST Catalog SHOULD respond with the 401 UnauthorizedResponse when the access token provided is expired, revoked, malformed, or invalid for other reasons. The client MAY request a new access token and retry the request.
+     */
+    401: IcebergErrorResponse;
+    /**
+     * Forbidden. Authenticated user does not have the necessary permissions.
+     */
+    403: IcebergErrorResponse;
+    /**
+     * Not Found - Function or namespace not found
+     */
+    404: IcebergErrorResponse;
+    /**
+     * This is an optional status response type that the REST Catalog can issue when the token has expired. The client MAY request a new access token and retry the request. 401 UnauthorizedResponse SHOULD be preferred over this response type on token expiry.
+     */
+    419: IcebergErrorResponse;
+    /**
+     * The service is not ready to handle the request, request could have been partially processed.
+     * The service may additionally send a Retry-After header to indicate when to retry, a non idempotent request should only be retried by the client when the Retry-After header is present.
+     */
+    503: IcebergErrorResponse;
+    /**
+     * A server-side problem that might not be addressable from the client side. Used for server 5xx errors without more specific documentation in individual routes.
+     */
+    '5XX': IcebergErrorResponse;
+};
+
+export type LoadFunctionError = LoadFunctionErrors[keyof LoadFunctionErrors];
+
+export type LoadFunctionResponses = {
+    /**
+     * Function metadata result when loading a function
+     */
+    200: LoadFunctionResult;
+};
+
+export type LoadFunctionResponse = LoadFunctionResponses[keyof LoadFunctionResponses];
+
 export type PlanTableScanData = {
     body?: PlanTableScanRequest;
     headers?: {
         /**
          * Optional signal to the server that the client supports delegated access via a comma-separated list of access mechanisms.  The server may choose to supply access via any or none of the requested mechanisms.
-         * Specific properties and handling for `vended-credentials` is documented in the `LoadTableResult` schema section of this spec document.
-         * The protocol and specification for `remote-signing` is documented in the `s3-signer-open-api.yaml` OpenApi spec in the `aws` module.
+         * Specific properties and handling for `vended-credentials` and `remote-signing` are documented in the `LoadTableResult` schema section of this spec document.
          *
          */
-        'X-Iceberg-Access-Delegation'?: 'vended-credentials' | 'remote-signing';
+        'X-Iceberg-Access-Delegation'?: Array<'vended-credentials' | 'remote-signing'>;
         /**
          * Optional client-provided idempotency key for safe request retries.
          *
@@ -2482,11 +3340,10 @@ export type CancelPlanningData = {
     headers?: {
         /**
          * Optional signal to the server that the client supports delegated access via a comma-separated list of access mechanisms.  The server may choose to supply access via any or none of the requested mechanisms.
-         * Specific properties and handling for `vended-credentials` is documented in the `LoadTableResult` schema section of this spec document.
-         * The protocol and specification for `remote-signing` is documented in the `s3-signer-open-api.yaml` OpenApi spec in the `aws` module.
+         * Specific properties and handling for `vended-credentials` and `remote-signing` are documented in the `LoadTableResult` schema section of this spec document.
          *
          */
-        'X-Iceberg-Access-Delegation'?: 'vended-credentials' | 'remote-signing';
+        'X-Iceberg-Access-Delegation'?: Array<'vended-credentials' | 'remote-signing'>;
         /**
          * Optional client-provided idempotency key for safe request retries.
          *
@@ -2580,11 +3437,10 @@ export type FetchPlanningResultData = {
     headers?: {
         /**
          * Optional signal to the server that the client supports delegated access via a comma-separated list of access mechanisms.  The server may choose to supply access via any or none of the requested mechanisms.
-         * Specific properties and handling for `vended-credentials` is documented in the `LoadTableResult` schema section of this spec document.
-         * The protocol and specification for `remote-signing` is documented in the `s3-signer-open-api.yaml` OpenApi spec in the `aws` module.
+         * Specific properties and handling for `vended-credentials` and `remote-signing` are documented in the `LoadTableResult` schema section of this spec document.
          *
          */
-        'X-Iceberg-Access-Delegation'?: 'vended-credentials' | 'remote-signing';
+        'X-Iceberg-Access-Delegation'?: Array<'vended-credentials' | 'remote-signing'>;
     };
     path: {
         /**
@@ -2743,11 +3599,10 @@ export type RegisterTableData = {
     headers?: {
         /**
          * Optional signal to the server that the client supports delegated access via a comma-separated list of access mechanisms.  The server may choose to supply access via any or none of the requested mechanisms.
-         * Specific properties and handling for `vended-credentials` is documented in the `LoadTableResult` schema section of this spec document.
-         * The protocol and specification for `remote-signing` is documented in the `s3-signer-open-api.yaml` OpenApi spec in the `aws` module.
+         * Specific properties and handling for `vended-credentials` and `remote-signing` are documented in the `LoadTableResult` schema section of this spec document.
          *
          */
-        'X-Iceberg-Access-Delegation'?: 'vended-credentials' | 'remote-signing';
+        'X-Iceberg-Access-Delegation'?: Array<'vended-credentials' | 'remote-signing'>;
         /**
          * Optional client-provided idempotency key for safe request retries.
          *
@@ -2803,7 +3658,7 @@ export type RegisterTableErrors = {
      */
     404: IcebergErrorResponse;
     /**
-     * Conflict - The table already exists
+     * Conflict - The identifier already exists as a table or view
      */
     409: IcebergErrorResponse;
     /**
@@ -2874,11 +3729,11 @@ export type DropTableData = {
     };
     query?: {
         /**
-         * Whether the user requested to purge the underlying table's data and metadata
+         * Whether the user requested to purge the underlying table data and metadata. Note: when omitted, Lakekeeper treats the drop as a purge for tables it manages, so the data is removed. This differs from the Iceberg REST default of false. See the Dropping Tables section of the Lakekeeper documentation.
          */
         purgeRequested?: boolean;
         /**
-         * If true, ignore `protection-status` when dropping.
+         * If true, ignore `protection-status` when dropping. In a warehouse with soft deletion, the table is also deleted at once, which needs permission to change the soft-deletion settings of the warehouse.
          */
         force?: boolean;
     };
@@ -2933,11 +3788,10 @@ export type LoadTableData = {
     headers?: {
         /**
          * Optional signal to the server that the client supports delegated access via a comma-separated list of access mechanisms.  The server may choose to supply access via any or none of the requested mechanisms.
-         * Specific properties and handling for `vended-credentials` is documented in the `LoadTableResult` schema section of this spec document.
-         * The protocol and specification for `remote-signing` is documented in the `s3-signer-open-api.yaml` OpenApi spec in the `aws` module.
+         * Specific properties and handling for `vended-credentials` and `remote-signing` are documented in the `LoadTableResult` schema section of this spec document.
          *
          */
-        'X-Iceberg-Access-Delegation'?: 'vended-credentials' | 'remote-signing';
+        'X-Iceberg-Access-Delegation'?: Array<'vended-credentials' | 'remote-signing'>;
         /**
          * An optional header that allows the server to return 304 (Not Modified) if the metadata is current. The content is the value of the ETag received in a CreateTableResponse, LoadTableResponse or CommitTableResponse.
          */
@@ -2959,7 +3813,7 @@ export type LoadTableData = {
     };
     query?: {
         /**
-         * The snapshots to return in the body of the metadata. Setting the value to `all` would return the full set of snapshots currently valid for the table. Setting the value to `refs` would load all snapshots referenced by branches or tags.
+         * The snapshots to return in the body of the metadata via the `snapshots` field. Setting the value to `all` would return the full set of snapshots currently valid for the table. Setting the value to `refs` would load all snapshots referenced by branches or tags.
          * Default if no param is provided is `all`.
          */
         snapshots?: 'all' | 'refs';
@@ -3184,6 +4038,93 @@ export type UpdateTableResponses = {
 
 export type UpdateTableResponse = UpdateTableResponses[keyof UpdateTableResponses];
 
+export type UnregisterTableData = {
+    body?: never;
+    headers?: {
+        /**
+         * Optional client-provided idempotency key for safe request retries.
+         *
+         * When present, the server ensures no additional effects for requests that carry the same
+         * Idempotency-Key. If a prior request with this key has been finalized, the server returns
+         * an equivalent final response without re-running the operation. The response body may
+         * reflect a newer state of the catalog than existed at the time of the commit.
+         *
+         * Finalization rules:
+         * - Finalize & replay: 200, 201, 204, and deterministic terminal 4xx (including 409
+         * such as AlreadyExists, NamespaceNotEmpty, etc.)
+         * - Do not finalize (not stored/replayed): 5xx
+         *
+         * Key Requirements:
+         * - Key format: UUIDv7 in string form (RFC 9562).
+         * - The idempotency key must be globally unique (no reuse across different operations).
+         * - Catalogs SHOULD NOT expire keys before the end of the advertised token lifetime.
+         * - If Idempotency-Key is used, clients MUST reuse the same key when retrying the same
+         * logical operation and MUST generate a new key for a different operation.
+         *
+         */
+        'Idempotency-Key'?: string;
+    };
+    path: {
+        /**
+         * An optional prefix in the path
+         */
+        prefix: string;
+        /**
+         * A namespace identifier as a single string. Multipart namespace parts must be separated by the namespace separator as indicated via the /config override `namespace-separator`, which defaults to the unit separator `0x1F` byte (url encoded `%1F`). To be compatible with older clients, servers must use both the advertised separator and `0x1F` as valid separators when decoding namespaces. The `namespace-separator` should be provided in a url encoded form.
+         */
+        namespace: string;
+        /**
+         * A table name
+         */
+        table: string;
+    };
+    query?: never;
+    url: '/v1/{prefix}/namespaces/{namespace}/tables/{table}/unregister';
+};
+
+export type UnregisterTableErrors = {
+    /**
+     * Indicates a bad request error. It could be caused by an unexpected request body format or other forms of request validation failure, such as invalid json. Usually serves application/json content, although in some cases simple text/plain content might be returned by the server's middleware.
+     */
+    400: IcebergErrorResponse;
+    /**
+     * Unauthorized. The REST Catalog SHOULD respond with the 401 UnauthorizedResponse when the access token provided is expired, revoked, malformed, or invalid for other reasons. The client MAY request a new access token and retry the request.
+     */
+    401: IcebergErrorResponse;
+    /**
+     * Forbidden. Authenticated user does not have the necessary permissions.
+     */
+    403: IcebergErrorResponse;
+    /**
+     * Not Found - NoSuchTableException, table to unregister does not exist
+     */
+    404: IcebergErrorResponse;
+    /**
+     * This is an optional status response type that the REST Catalog can issue when the token has expired. The client MAY request a new access token and retry the request. 401 UnauthorizedResponse SHOULD be preferred over this response type on token expiry.
+     */
+    419: IcebergErrorResponse;
+    /**
+     * The service is not ready to handle the request, request could have been partially processed.
+     * The service may additionally send a Retry-After header to indicate when to retry, a non idempotent request should only be retried by the client when the Retry-After header is present.
+     */
+    503: IcebergErrorResponse;
+    /**
+     * A server-side problem that might not be addressable from the client side. Used for server 5xx errors without more specific documentation in individual routes.
+     */
+    '5XX': IcebergErrorResponse;
+};
+
+export type UnregisterTableError = UnregisterTableErrors[keyof UnregisterTableErrors];
+
+export type UnregisterTableResponses = {
+    /**
+     * Response when a table is successfully unregistered.
+     */
+    200: UnregisterTableResult;
+};
+
+export type UnregisterTableResponse = UnregisterTableResponses[keyof UnregisterTableResponses];
+
 export type LoadCredentialsData = {
     body?: never;
     path: {
@@ -3258,6 +4199,68 @@ export type LoadCredentialsResponses = {
 };
 
 export type LoadCredentialsResponse2 = LoadCredentialsResponses[keyof LoadCredentialsResponses];
+
+export type SignRequestData = {
+    /**
+     * The request to be signed
+     */
+    body: RemoteSignRequest;
+    path: {
+        /**
+         * An optional prefix in the path
+         */
+        prefix: string;
+        /**
+         * A namespace identifier as a single string. Multipart namespace parts must be separated by the namespace separator as indicated via the /config override `namespace-separator`, which defaults to the unit separator `0x1F` byte (url encoded `%1F`). To be compatible with older clients, servers must use both the advertised separator and `0x1F` as valid separators when decoding namespaces. The `namespace-separator` should be provided in a url encoded form.
+         */
+        namespace: string;
+        /**
+         * A table name
+         */
+        table: string;
+    };
+    query?: never;
+    url: '/v1/{prefix}/namespaces/{namespace}/tables/{table}/sign';
+};
+
+export type SignRequestErrors = {
+    /**
+     * Indicates a bad request error. It could be caused by an unexpected request body format or other forms of request validation failure, such as invalid json. Usually serves application/json content, although in some cases simple text/plain content might be returned by the server's middleware.
+     */
+    400: IcebergErrorResponse;
+    /**
+     * Unauthorized. The REST Catalog SHOULD respond with the 401 UnauthorizedResponse when the access token provided is expired, revoked, malformed, or invalid for other reasons. The client MAY request a new access token and retry the request.
+     */
+    401: IcebergErrorResponse;
+    /**
+     * Forbidden. Authenticated user does not have the necessary permissions.
+     */
+    403: IcebergErrorResponse;
+    /**
+     * This is an optional status response type that the REST Catalog can issue when the token has expired. The client MAY request a new access token and retry the request. 401 UnauthorizedResponse SHOULD be preferred over this response type on token expiry.
+     */
+    419: IcebergErrorResponse;
+    /**
+     * The service is not ready to handle the request, request could have been partially processed.
+     * The service may additionally send a Retry-After header to indicate when to retry, a non idempotent request should only be retried by the client when the Retry-After header is present.
+     */
+    503: IcebergErrorResponse;
+    /**
+     * A server-side problem that might not be addressable from the client side. Used for server 5xx errors without more specific documentation in individual routes.
+     */
+    '5XX': IcebergErrorResponse;
+};
+
+export type SignRequestError = SignRequestErrors[keyof SignRequestErrors];
+
+export type SignRequestResponses = {
+    /**
+     * The response containing signed & unsigned headers. The server will also send a Cache-Control header, indicating whether the response can be cached (Cache-Control = ["private"]) or not (Cache-Control = ["no-cache"]).
+     */
+    200: RemoteSignResult;
+};
+
+export type SignRequestResponse = SignRequestResponses[keyof SignRequestResponses];
 
 export type RenameTableData = {
     /**
@@ -3623,7 +4626,7 @@ export type CreateViewErrors = {
      */
     404: ErrorModel;
     /**
-     * Conflict - The view already exists
+     * Conflict - The identifier already exists as a table or view
      */
     409: ErrorModel;
     /**
@@ -3694,7 +4697,7 @@ export type DropViewData = {
     };
     query?: {
         /**
-         * If true, ignore `protection-status` when dropping.
+         * If true, ignore `protection-status` when dropping. In a warehouse with soft deletion, the view is also deleted at once, which needs permission to change the soft-deletion settings of the warehouse.
          */
         force?: boolean;
     };
@@ -4066,3 +5069,90 @@ export type RenameViewResponses = {
 };
 
 export type RenameViewResponse = RenameViewResponses[keyof RenameViewResponses];
+
+export type RegisterViewData = {
+    body: RegisterViewRequest;
+    headers?: {
+        /**
+         * Optional client-provided idempotency key for safe request retries.
+         *
+         * When present, the server ensures no additional effects for requests that carry the same
+         * Idempotency-Key. If a prior request with this key has been finalized, the server returns
+         * an equivalent final response without re-running the operation. The response body may
+         * reflect a newer state of the catalog than existed at the time of the commit.
+         *
+         * Finalization rules:
+         * - Finalize & replay: 200, 201, 204, and deterministic terminal 4xx (including 409
+         * such as AlreadyExists, NamespaceNotEmpty, etc.)
+         * - Do not finalize (not stored/replayed): 5xx
+         *
+         * Key Requirements:
+         * - Key format: UUIDv7 in string form (RFC 9562).
+         * - The idempotency key must be globally unique (no reuse across different operations).
+         * - Catalogs SHOULD NOT expire keys before the end of the advertised token lifetime.
+         * - If Idempotency-Key is used, clients MUST reuse the same key when retrying the same
+         * logical operation and MUST generate a new key for a different operation.
+         *
+         */
+        'Idempotency-Key'?: string;
+    };
+    path: {
+        /**
+         * An optional prefix in the path
+         */
+        prefix: string;
+        /**
+         * A namespace identifier as a single string. Multipart namespace parts must be separated by the namespace separator as indicated via the /config override `namespace-separator`, which defaults to the unit separator `0x1F` byte (url encoded `%1F`). To be compatible with older clients, servers must use both the advertised separator and `0x1F` as valid separators when decoding namespaces. The `namespace-separator` should be provided in a url encoded form.
+         */
+        namespace: string;
+    };
+    query?: never;
+    url: '/v1/{prefix}/namespaces/{namespace}/register-view';
+};
+
+export type RegisterViewErrors = {
+    /**
+     * Indicates a bad request error. It could be caused by an unexpected request body format or other forms of request validation failure, such as invalid json. Usually serves application/json content, although in some cases simple text/plain content might be returned by the server's middleware.
+     */
+    400: IcebergErrorResponse;
+    /**
+     * Unauthorized. The REST Catalog SHOULD respond with the 401 UnauthorizedResponse when the access token provided is expired, revoked, malformed, or invalid for other reasons. The client MAY request a new access token and retry the request.
+     */
+    401: IcebergErrorResponse;
+    /**
+     * Forbidden. Authenticated user does not have the necessary permissions.
+     */
+    403: IcebergErrorResponse;
+    /**
+     * Not Found - The namespace specified does not exist
+     */
+    404: IcebergErrorResponse;
+    /**
+     * Conflict - The identifier already exists as a table or view
+     */
+    409: IcebergErrorResponse;
+    /**
+     * This is an optional status response type that the REST Catalog can issue when the token has expired. The client MAY request a new access token and retry the request. 401 UnauthorizedResponse SHOULD be preferred over this response type on token expiry.
+     */
+    419: IcebergErrorResponse;
+    /**
+     * The service is not ready to handle the request, request could have been partially processed.
+     * The service may additionally send a Retry-After header to indicate when to retry, a non idempotent request should only be retried by the client when the Retry-After header is present.
+     */
+    503: IcebergErrorResponse;
+    /**
+     * A server-side problem that might not be addressable from the client side. Used for server 5xx errors without more specific documentation in individual routes.
+     */
+    '5XX': IcebergErrorResponse;
+};
+
+export type RegisterViewError = RegisterViewErrors[keyof RegisterViewErrors];
+
+export type RegisterViewResponses = {
+    /**
+     * View metadata result when loading a view
+     */
+    200: LoadViewResult;
+};
+
+export type RegisterViewResponse = RegisterViewResponses[keyof RegisterViewResponses];

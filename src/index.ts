@@ -323,6 +323,10 @@ export { GrantsSubtreeKey } from './common/grantsSubtree';
 
 // How tall a pane may be where it actually sits — see `common/paneHeight.ts`.
 export { measurePaneHeight, usePaneHeight } from './common/paneHeight';
+export { S3_REGIONS, STACKIT_REGIONS } from './common/storageRegions';
+export { useOfferedStorageProviders, useStorageProviders } from './composables/useStorageProviders';
+export type { StorageProviderOption } from './composables/useStorageProviders';
+export type { StorageProviderValue } from './common/storageProviderOrder';
 export type {
   SubtreeGrantSource,
   SubtreeGrantPage,

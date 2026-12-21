@@ -394,6 +394,11 @@ export type ControlTaskActionCancel = {
  * Run the task at the specified time, moving the `scheduled_for` time to the provided timestamp.
  * Affects only tasks in `Scheduled` or `Stopping` state.
  * Timestamps must be in RFC 3339 format.
+ * A `run-at` that would move a task to a later time in the future fails with
+ * `400 TaskCannotBeMovedLater` if the task's queue has no schedule endpoint or is not known to
+ * this server, and otherwise with `400 ScheduledForTooFarInFuture` if the time is more than
+ * 365 days in the future. No task of the request moves then. If several tasks are refused,
+ * the error names the first of them in `task-ids`.
  */
 export type ControlTaskActionRunAt = {
     'action-type': 'run-at';
@@ -1153,6 +1158,14 @@ export type GetProjectTaskDetailsResponse = ProjectTaskInfo & {
 };
 
 export type GetPurgeQueueConfig = {
+    /**
+     * The config in force: the values the queue runs with. Each value the saved config leaves
+     * out is filled in, and a saved value the queue does not accept is replaced by the one it
+     * uses. `queue-config` holds what was saved. Left out when the queue cannot read the saved
+     * config. Do not save it as the config: that would save every filled-in value, and later
+     * changes to the defaults would not apply.
+     */
+    'effective-config'?: PurgeQueueConfig;
     'max-seconds-since-last-heartbeat'?: number | null;
     'queue-config': PurgeQueueConfig;
 };
@@ -1174,6 +1187,14 @@ export type GetServerAssignmentsResponse = {
 };
 
 export type GetSoftDeletionQueueConfig = {
+    /**
+     * The config in force: the values the queue runs with. Each value the saved config leaves
+     * out is filled in, and a saved value the queue does not accept is replaced by the one it
+     * uses. `queue-config` holds what was saved. Left out when the queue cannot read the saved
+     * config. Do not save it as the config: that would save every filled-in value, and later
+     * changes to the defaults would not apply.
+     */
+    'effective-config'?: SoftDeletionQueueConfig;
     'max-seconds-since-last-heartbeat'?: number | null;
     'queue-config': SoftDeletionQueueConfig;
 };
@@ -1184,6 +1205,120 @@ export type GetTableAccessResponse = {
 
 export type GetTableAssignmentsResponse = {
     assignments: Array<TableAssignment>;
+};
+
+export type GetTableHealthQueueConfig = {
+    /**
+     * The config in force: the values the queue runs with. Each value the saved config leaves
+     * out is filled in, and a saved value the queue does not accept is replaced by the one it
+     * uses. `queue-config` holds what was saved. Left out when the queue cannot read the saved
+     * config. Do not save it as the config: that would save every filled-in value, and later
+     * changes to the defaults would not apply.
+     */
+    'effective-config'?: TableHealthQueueConfig;
+    'max-seconds-since-last-heartbeat'?: number | null;
+    'queue-config': TableHealthQueueConfig;
+};
+
+export type GetTableHealthResponse = {
+    'finding-count': number;
+    findings: Array<TableHealthFinding>;
+    /**
+     * Bytes of the data files of the current snapshot. Set if `status` is `measured`.
+     */
+    'live-data-bytes'?: number | null;
+    /**
+     * Bytes of the delete files of the current snapshot. Set if `status` is `measured`.
+     */
+    'live-delete-bytes'?: number | null;
+    /**
+     * Bytes of the metadata files of the current snapshot. Set if `status` is `measured`.
+     */
+    'live-metadata-bytes'?: number | null;
+    /**
+     * Number of manifests read. Set if `status` is `measured`.
+     */
+    'manifests-read'?: number | null;
+    'max-severity'?: null | TableHealthFindingSeverity;
+    /**
+     * End of the last run. Not set if `status` is `not-measured`.
+     */
+    'measured-at'?: string | null;
+    /**
+     * Version of the measurement code that produced these values. Not set if `status` is
+     * `not-measured`.
+     */
+    'measurement-version'?: number | null;
+    /**
+     * Metadata file that was measured
+     */
+    'metadata-location'?: string | null;
+    /**
+     * Name of the table
+     */
+    name: string;
+    /**
+     * Namespace parts of the table
+     */
+    namespace: Array<string>;
+    /**
+     * Earliest time of the next run. Not set if `status` is `not-measured`.
+     */
+    'next-not-before'?: string | null;
+    'not-measurable-reason'?: null | TableHealthNotMeasurableReason;
+    /**
+     * Duration of the last run
+     */
+    'scan-duration-ms'?: number | null;
+    /**
+     * Current snapshot that was measured. Not set for a table without a snapshot or a table
+     * that cannot be measured.
+     */
+    'snapshot-id'?: number | null;
+    status: TableHealthStatus;
+    'table-id': string;
+    task?: null | TableHealthTask;
+};
+
+/**
+ * Health totals of the Iceberg tables of a warehouse. Sums include soft-deleted tables.
+ */
+export type GetTableHealthTotalsResponse = {
+    /**
+     * The warehouse switch `enable-table-health` of the `table_health` queue config. A table
+     * with the property `lakekeeper.health.enabled=true` is measured even if it is off.
+     */
+    enabled: boolean;
+    /**
+     * Sum over the measured tables
+     */
+    'live-data-bytes': number;
+    /**
+     * Sum over the measured tables
+     */
+    'live-delete-bytes': number;
+    /**
+     * Sum over the measured tables
+     */
+    'live-metadata-bytes': number;
+    /**
+     * Measurement versions in use, with the number of tables measured by each
+     */
+    'measurement-versions': Array<TableHealthMeasurementVersionCount>;
+    /**
+     * The part of the counts and sums that comes from soft-deleted tables
+     */
+    'soft-deleted': TableHealthSoftDeletedTotals;
+    /**
+     * Number of Iceberg tables, soft-deleted tables included
+     */
+    tables: number;
+    'tables-measured': number;
+    'tables-not-measurable': number;
+    /**
+     * Tables never measured or not measurable
+     */
+    'tables-without-value': number;
 };
 
 export type GetTagAssignmentsResponse = {
@@ -1216,6 +1351,14 @@ export type GetTaskDetailsResponse = WarehouseTaskInfo & {
 };
 
 export type GetTaskLogCleanupConfig = {
+    /**
+     * The config in force: the values the queue runs with. Each value the saved config leaves
+     * out is filled in, and a saved value the queue does not accept is replaced by the one it
+     * uses. `queue-config` holds what was saved. Left out when the queue cannot read the saved
+     * config. Do not save it as the config: that would save every filled-in value, and later
+     * changes to the defaults would not apply.
+     */
+    'effective-config'?: TaskLogCleanupConfig;
     'max-seconds-since-last-heartbeat'?: number | null;
     'queue-config': TaskLogCleanupConfig;
 };
@@ -1694,6 +1837,10 @@ export type LakekeeperNamespaceActionCreateView = {
     properties?: {
         [key: string]: string;
     };
+    /**
+     * View ID from the metadata file of a register. Absent on a create or a rename.
+     */
+    view_id?: string | null;
 };
 
 export type LakekeeperNamespaceActionDelete = {
@@ -2377,6 +2524,8 @@ export type LakekeeperTableAction = ({
 } & LakekeeperTableActionUndrop) | ({
     action: 'get_tasks';
 } & LakekeeperTableActionGetTasks) | ({
+    action: 'get_health';
+} & LakekeeperTableActionGetHealth) | ({
     action: 'control_tasks';
 } & LakekeeperTableActionControlTasks) | ({
     action: 'set_protection';
@@ -2424,6 +2573,13 @@ export type LakekeeperTableActionDrop = {
     purge?: boolean;
 };
 
+/**
+ * Get the table's health: its sizes and findings.
+ */
+export type LakekeeperTableActionGetHealth = {
+    action: 'get_health';
+};
+
 export type LakekeeperTableActionGetMetadata = {
     action: 'get_metadata';
 };
@@ -2457,6 +2613,8 @@ export type LakekeeperTableActionKind = ({
 } & LakekeeperTableActionKindUndrop) | ({
     action: 'get_tasks';
 } & LakekeeperTableActionKindGetTasks) | ({
+    action: 'get_health';
+} & LakekeeperTableActionKindGetHealth) | ({
     action: 'control_tasks';
 } & LakekeeperTableActionKindControlTasks) | ({
     action: 'set_protection';
@@ -2476,6 +2634,10 @@ export type LakekeeperTableActionKindControlTasks = {
 
 export type LakekeeperTableActionKindDrop = {
     action: 'drop';
+};
+
+export type LakekeeperTableActionKindGetHealth = {
+    action: 'get_health';
 };
 
 export type LakekeeperTableActionKindGetMetadata = {
@@ -2895,8 +3057,14 @@ export type LakekeeperWarehouseAction = ({
 } & LakekeeperWarehouseActionSetFormatVersionPolicy) | ({
     action: 'get_endpoint_statistics';
 } & LakekeeperWarehouseActionGetEndpointStatistics) | ({
+    action: 'list_table_health';
+} & LakekeeperWarehouseActionListTableHealth) | ({
+    action: 'get_table_health_totals';
+} & LakekeeperWarehouseActionGetTableHealthTotals) | ({
     action: 'register_table';
 } & LakekeeperWarehouseActionRegisterTable) | ({
+    action: 'register_view';
+} & LakekeeperWarehouseActionRegisterView) | ({
     action: 'manage_tags';
 } & LakekeeperWarehouseActionManageTags) | ({
     action: 'accept_moved_namespace';
@@ -2973,6 +3141,13 @@ export type LakekeeperWarehouseActionGetMetadata = {
     action: 'get_metadata';
 };
 
+/**
+ * Get the sizes of all tables in the warehouse, summed.
+ */
+export type LakekeeperWarehouseActionGetTableHealthTotals = {
+    action: 'get_table_health_totals';
+};
+
 export type LakekeeperWarehouseActionGetTaskQueueConfig = {
     action: 'get_task_queue_config';
 };
@@ -3026,8 +3201,14 @@ export type LakekeeperWarehouseActionKind = ({
 } & LakekeeperWarehouseActionKindSetFormatVersionPolicy) | ({
     action: 'get_endpoint_statistics';
 } & LakekeeperWarehouseActionKindGetEndpointStatistics) | ({
+    action: 'list_table_health';
+} & LakekeeperWarehouseActionKindListTableHealth) | ({
+    action: 'get_table_health_totals';
+} & LakekeeperWarehouseActionKindGetTableHealthTotals) | ({
     action: 'register_table';
 } & LakekeeperWarehouseActionKindRegisterTable) | ({
+    action: 'register_view';
+} & LakekeeperWarehouseActionKindRegisterView) | ({
     action: 'manage_tags';
 } & LakekeeperWarehouseActionKindManageTags) | ({
     action: 'accept_moved_namespace';
@@ -3079,6 +3260,10 @@ export type LakekeeperWarehouseActionKindGetMetadata = {
     action: 'get_metadata';
 };
 
+export type LakekeeperWarehouseActionKindGetTableHealthTotals = {
+    action: 'get_table_health_totals';
+};
+
 export type LakekeeperWarehouseActionKindGetTaskQueueConfig = {
     action: 'get_task_queue_config';
 };
@@ -3097,6 +3282,10 @@ export type LakekeeperWarehouseActionKindListEverything = {
 
 export type LakekeeperWarehouseActionKindListNamespaces = {
     action: 'list_namespaces';
+};
+
+export type LakekeeperWarehouseActionKindListTableHealth = {
+    action: 'list_table_health';
 };
 
 export type LakekeeperWarehouseActionKindManageTags = {
@@ -3121,6 +3310,10 @@ export type LakekeeperWarehouseActionKindReadSubtreeGrants = {
 
 export type LakekeeperWarehouseActionKindRegisterTable = {
     action: 'register_table';
+};
+
+export type LakekeeperWarehouseActionKindRegisterView = {
+    action: 'register_view';
 };
 
 export type LakekeeperWarehouseActionKindRename = {
@@ -3161,6 +3354,13 @@ export type LakekeeperWarehouseActionListEverything = {
 
 export type LakekeeperWarehouseActionListNamespaces = {
     action: 'list_namespaces';
+};
+
+/**
+ * List the health of every table in the warehouse, ranked, with the tables' sizes.
+ */
+export type LakekeeperWarehouseActionListTableHealth = {
+    action: 'list_table_health';
 };
 
 /**
@@ -3214,6 +3414,16 @@ export type LakekeeperWarehouseActionReadSubtreeGrants = {
  */
 export type LakekeeperWarehouseActionRegisterTable = {
     action: 'register_table';
+};
+
+/**
+ * Register a view from a view metadata file that is already in the warehouse's storage.
+ * Asked together with `CreateView` on the namespace. The file may be anywhere in the
+ * warehouse's storage, so it is a right on the warehouse. Separate from `RegisterTable`, so
+ * that an authorizer can allow one without the other.
+ */
+export type LakekeeperWarehouseActionRegisterView = {
+    action: 'register_view';
 };
 
 export type LakekeeperWarehouseActionRename = {
@@ -3451,6 +3661,14 @@ export type ListSubtreeGrantsResponse = {
      * bound.
      */
     'next-page-token'?: string | null;
+};
+
+export type ListTableHealthResponse = {
+    /**
+     * Token to fetch the next page
+     */
+    'next-page-token'?: string | null;
+    tables: Array<TableHealthSummary>;
 };
 
 export type ListTagAttachmentsResponse = {
@@ -4405,18 +4623,17 @@ export type S3Profile = {
      */
     'remote-signing-enabled'?: boolean;
     /**
-     * S3 URL style detection mode for remote signing.
-     * One of `auto`, `path-style`, `virtual-host`.
-     * Default: `auto`. When set to `auto`, Lakekeeper will first try to parse the URL as
-     * `virtual-host` and then attempt `path-style`.
-     * `path` assumes the bucket name is the first path segment in the URL. `virtual-host`
-     * assumes the bucket name is the first subdomain if it is preceding `.s3` or `.s3-`.
+     * S3 URL style detection mode for remote signing: how Lakekeeper reads the bucket from the
+     * URL of a request to sign. One of `auto`, `path` or `virtual_host`. Default: `auto`.
+     * `path` uses the first path segment as the bucket name. `virtual_host` uses the first part
+     * of the host name. `auto` uses the part of the host name before `.s3.` or `.s3-` (or the
+     * first part for Cloudflare R2), and otherwise the first path segment.
      *
      * Examples
      *
      * Virtual host:
      * - <https://bucket.s3.endpoint.com/bar/a/key>
-     * - <https://bucket.s3-eu-central-1.amazonaws.com/file>
+     * - <https://bucket.s3.eu-central-1.amazonaws.com/file>
      *
      * Path style:
      * - <https://s3.endpoint.com/bucket/bar/a/key>
@@ -4458,6 +4675,23 @@ export type S3Profile = {
 };
 
 export type S3UrlStyleDetectionMode = 'path' | 'virtual_host' | 'auto';
+
+/**
+ * Request body for scheduling a task.
+ */
+export type ScheduleTableHealthTaskRequest = {
+    /**
+     * Entity to schedule the task for. Unsupported entity types return
+     * `400` from the pre-check.
+     */
+    entity: WarehouseTaskEntityId;
+    /**
+     * When the task should run. Omit (or pass `null`) to run on the next
+     * worker poll. RFC 3339 / ISO 8601 format. Fails with
+     * `400 ScheduledForTooFarInFuture` for a time more than 365 days in the future.
+     */
+    'scheduled-for'?: string | null;
+};
 
 /**
  * Response returned on a successful schedule call.
@@ -4510,8 +4744,7 @@ export type SearchTabular = {
 
 export type SearchTabularRequest = {
     /**
-     * Search string for fuzzy search.
-     * Length is truncated to 64 characters.
+     * Name, UUID, or storage path of a table or view. A name is cut to 64 characters.
      */
     search: string;
 };
@@ -4670,6 +4903,13 @@ export type ServerInfo = {
      */
     'server-id': string;
     /**
+     * If true, the server creates no project other than the default project
+     * and refuses to delete the default project. Clients should hide project
+     * selection. Other projects that exist keep working and can be reached by
+     * their ID.
+     */
+    'single-project': boolean;
+    /**
      * Deprecated alias of `lakekeeper-version`. Always equal to it; kept
      * for clients that read the plain `version` field. New clients should
      * read `lakekeeper-version` and/or `lakekeeper-enterprise-version`.
@@ -4711,6 +4951,11 @@ export type SetPurgeQueueConfig = {
 export type SetSoftDeletionQueueConfig = {
     'max-seconds-since-last-heartbeat'?: number | null;
     'queue-config': SoftDeletionQueueConfig;
+};
+
+export type SetTableHealthQueueConfig = {
+    'max-seconds-since-last-heartbeat'?: number | null;
+    'queue-config': TableHealthQueueConfig;
 };
 
 export type SetTagRequest = {
@@ -5253,6 +5498,144 @@ export type TableAssignmentWrite = UserOrRole & {
     type: 'write';
 };
 
+/**
+ * A problem health found in a table.
+ */
+export type TableHealthFinding = {
+    /**
+     * Kind-specific data that shows the problem
+     */
+    evidence?: unknown;
+    /**
+     * Kind of the finding, e.g. `manifest-length-mismatch`
+     */
+    kind: string;
+    severity: TableHealthFindingSeverity;
+    /**
+     * The values the decision used
+     */
+    thresholds?: unknown;
+};
+
+/**
+ * Severity of a finding.
+ */
+export type TableHealthFindingSeverity = 'info' | 'warning' | 'critical' | 'unknown';
+
+export type TableHealthMeasurementVersionCount = {
+    tables: number;
+    version: number;
+};
+
+/**
+ * Why a table cannot be measured. An open object: new reasons and their keys are added without a
+ * schema change, so clients must accept a `reason` and keys they don't know.
+ */
+export type TableHealthNotMeasurableReason = {
+    /**
+     * `encrypted`, `time-limit`, `missing-file-size`, `metadata-unreadable` or
+     * `metadata-missing`
+     */
+    reason: string;
+    [key: string]: unknown;
+};
+
+/**
+ * Sort order of the table health ranking.
+ */
+export type TableHealthOrderBy = 'severity';
+
+export type TableHealthQueueConfig = {
+    /**
+     * Measure the tables of this warehouse. A table overrides it with the table property
+     * `lakekeeper.health.enabled`. New warehouses start with `true`.
+     */
+    'enable-table-health'?: boolean;
+    /**
+     * How long one measurement may run, in seconds. A table whose scan takes longer is reported
+     * as not measurable. Default: 900
+     */
+    'max-run-seconds'?: number | null;
+};
+
+/**
+ * The part of the health totals of a warehouse that comes from soft-deleted tables.
+ */
+export type TableHealthSoftDeletedTotals = {
+    'live-data-bytes': number;
+    'live-delete-bytes': number;
+    'live-metadata-bytes': number;
+    /**
+     * Number of soft-deleted Iceberg tables
+     */
+    tables: number;
+};
+
+/**
+ * Whether the last run measured the table.
+ */
+export type TableHealthStatus = 'measured' | 'not-measurable' | 'not-measured';
+
+/**
+ * One table in the health ranking of a warehouse.
+ */
+export type TableHealthSummary = {
+    'finding-count': number;
+    /**
+     * Bytes of the data files of the current snapshot. Not set if `status` is `not-measurable`.
+     */
+    'live-data-bytes'?: number | null;
+    /**
+     * Bytes of the delete files of the current snapshot. Not set if `status` is
+     * `not-measurable`.
+     */
+    'live-delete-bytes'?: number | null;
+    /**
+     * Bytes of the metadata files of the current snapshot. Not set if `status` is
+     * `not-measurable`.
+     */
+    'live-metadata-bytes'?: number | null;
+    'max-severity'?: null | TableHealthFindingSeverity;
+    /**
+     * End of the last run
+     */
+    'measured-at': string;
+    /**
+     * Version of the measurement code that produced these values
+     */
+    'measurement-version': number;
+    /**
+     * Name of the table
+     */
+    name: string;
+    /**
+     * Namespace parts of the table
+     */
+    namespace: Array<string>;
+    'not-measurable-reason'?: null | TableHealthNotMeasurableReason;
+    /**
+     * `measured` or `not-measurable`
+     */
+    status: TableHealthStatus;
+    'table-id': string;
+};
+
+/**
+ * The `table_health` task of a table.
+ */
+export type TableHealthTask = {
+    'last-outcome'?: null | TaskStatus;
+    /**
+     * When the active task runs
+     */
+    'scheduled-for'?: string | null;
+    status?: null | TaskStatus;
+    /**
+     * The active task. Not set if no task is scheduled or running.
+     */
+    'task-id'?: string | null;
+};
+
 export type TableRelation = 'ownership' | 'pass_grants' | 'manage_grants' | 'describe' | 'select' | 'write' | 'modify' | 'manage_tags';
 
 /**
@@ -5296,6 +5679,9 @@ export type TabularIdentOrUuid = {
     'warehouse-id': string;
 };
 
+/**
+ * A table, view or generic table, by id. Keys other than `type` and `id` are refused.
+ */
 export type TabularIdentUuid = ({
     type: 'table';
 } & TabularIdentUuidTable) | ({
@@ -5555,6 +5941,10 @@ export type TaskAttempt = {
         [key: string]: unknown;
     } | null;
     /**
+     * When this attempt last sent a heartbeat. Its start counts as one.
+     */
+    'last-heartbeat-at'?: string | null;
+    /**
      * Message associated with this attempt
      */
     message?: string | null;
@@ -5589,6 +5979,7 @@ export type TaskLogCleanupConfig = {
     'cleanup-period'?: string | null;
     /**
      * How long to retain task logs before deletion in ISO8601 duration format. Defaults to 90 days.
+     * Values below 1 day are raised to 1 day; values above 100 years are lowered to 100 years.
      */
     'retention-period'?: string | null;
 };
@@ -11064,6 +11455,72 @@ export type ValidateStorageProfileResponses = {
 
 export type ValidateStorageProfileResponse = ValidateStorageProfileResponses[keyof ValidateStorageProfileResponses];
 
+export type ListTableHealthData = {
+    body?: never;
+    path: {
+        warehouse_id: string;
+    };
+    query?: {
+        /**
+         * Sort order. Default: `severity`
+         */
+        orderBy?: TableHealthOrderBy;
+        /**
+         * Include soft-deleted tables. Default: false
+         */
+        includeSoftDeleted?: boolean;
+        /**
+         * Next page token
+         */
+        pageToken?: string | null;
+        /**
+         * Signals an upper bound of the number of results that a client will receive.
+         * Default: 100
+         */
+        pageSize?: number | null;
+    };
+    url: '/management/v1/warehouse/{warehouse_id}/table-health';
+};
+
+export type ListTableHealthErrors = {
+    '4XX': IcebergErrorResponse;
+};
+
+export type ListTableHealthError = ListTableHealthErrors[keyof ListTableHealthErrors];
+
+export type ListTableHealthResponses = {
+    /**
+     * Health of the tables in the warehouse
+     */
+    200: ListTableHealthResponse;
+};
+
+export type ListTableHealthResponse2 = ListTableHealthResponses[keyof ListTableHealthResponses];
+
+export type GetWarehouseHealthTotalsData = {
+    body?: never;
+    path: {
+        warehouse_id: string;
+    };
+    query?: never;
+    url: '/management/v1/warehouse/{warehouse_id}/table-health/totals';
+};
+
+export type GetWarehouseHealthTotalsErrors = {
+    '4XX': IcebergErrorResponse;
+};
+
+export type GetWarehouseHealthTotalsError = GetWarehouseHealthTotalsErrors[keyof GetWarehouseHealthTotalsErrors];
+
+export type GetWarehouseHealthTotalsResponses = {
+    /**
+     * Health totals of the warehouse
+     */
+    200: GetTableHealthTotalsResponse;
+};
+
+export type GetWarehouseHealthTotalsResponse = GetWarehouseHealthTotalsResponses[keyof GetWarehouseHealthTotalsResponses];
+
 export type GetTableActionsData = {
     body?: never;
     path: {
@@ -11414,6 +11871,31 @@ export type GetTableGrantablePrivilegesResponses = {
 
 export type GetTableGrantablePrivilegesResponse = GetTableGrantablePrivilegesResponses[keyof GetTableGrantablePrivilegesResponses];
 
+export type GetTableHealthData = {
+    body?: never;
+    path: {
+        warehouse_id: string;
+        table_id: string;
+    };
+    query?: never;
+    url: '/management/v1/warehouse/{warehouse_id}/table/{table_id}/health';
+};
+
+export type GetTableHealthErrors = {
+    '4XX': IcebergErrorResponse;
+};
+
+export type GetTableHealthError = GetTableHealthErrors[keyof GetTableHealthErrors];
+
+export type GetTableHealthResponses = {
+    /**
+     * Health of the table
+     */
+    200: GetTableHealthResponse;
+};
+
+export type GetTableHealthResponse2 = GetTableHealthResponses[keyof GetTableHealthResponses];
+
 export type GetTableProtectionData = {
     body?: never;
     path: {
@@ -11751,6 +12233,91 @@ export type SetTaskQueueConfigSoftDeletionResponses = {
 };
 
 export type SetTaskQueueConfigSoftDeletionResponse = SetTaskQueueConfigSoftDeletionResponses[keyof SetTaskQueueConfigSoftDeletionResponses];
+
+export type GetTaskQueueConfigTableHealthData = {
+    body?: never;
+    path: {
+        warehouse_id: string;
+    };
+    query?: never;
+    url: '/management/v1/warehouse/{warehouse_id}/task-queue/table_health/config';
+};
+
+export type GetTaskQueueConfigTableHealthErrors = {
+    /**
+     * This server has no queue of this name (`QueueNotFound`), or the warehouse does not exist.
+     */
+    404: IcebergErrorResponse;
+    '4XX': IcebergErrorResponse;
+};
+
+export type GetTaskQueueConfigTableHealthError = GetTaskQueueConfigTableHealthErrors[keyof GetTaskQueueConfigTableHealthErrors];
+
+export type GetTaskQueueConfigTableHealthResponses = {
+    200: GetTableHealthQueueConfig;
+};
+
+export type GetTaskQueueConfigTableHealthResponse = GetTaskQueueConfigTableHealthResponses[keyof GetTaskQueueConfigTableHealthResponses];
+
+export type SetTaskQueueConfigTableHealthData = {
+    body: SetTableHealthQueueConfig;
+    path: {
+        warehouse_id: string;
+    };
+    query?: never;
+    url: '/management/v1/warehouse/{warehouse_id}/task-queue/table_health/config';
+};
+
+export type SetTaskQueueConfigTableHealthErrors = {
+    '4XX': IcebergErrorResponse;
+};
+
+export type SetTaskQueueConfigTableHealthError = SetTaskQueueConfigTableHealthErrors[keyof SetTaskQueueConfigTableHealthErrors];
+
+export type SetTaskQueueConfigTableHealthResponses = {
+    /**
+     * Task queue config set successfully
+     */
+    204: void;
+};
+
+export type SetTaskQueueConfigTableHealthResponse = SetTaskQueueConfigTableHealthResponses[keyof SetTaskQueueConfigTableHealthResponses];
+
+export type ScheduleTaskTableHealthData = {
+    body: ScheduleTableHealthTaskRequest;
+    path: {
+        warehouse_id: string;
+    };
+    query?: never;
+    url: '/management/v1/warehouse/{warehouse_id}/task-queue/table_health/schedule';
+};
+
+export type ScheduleTaskTableHealthErrors = {
+    /**
+     * Pre-check failed (e.g. scheduling disabled at the warehouse, entity opted out, unsupported entity type) or the request violates a shape limit (e.g. scheduled-for too far in the future).
+     */
+    400: IcebergErrorResponse;
+    /**
+     * Target entity not found in this warehouse.
+     */
+    404: IcebergErrorResponse;
+    /**
+     * A task is already active for this (warehouse, entity, queue). The error message includes the existing task-id; retime or cancel via POST /task/control.
+     */
+    409: IcebergErrorResponse;
+    '4XX': IcebergErrorResponse;
+};
+
+export type ScheduleTaskTableHealthError = ScheduleTaskTableHealthErrors[keyof ScheduleTaskTableHealthErrors];
+
+export type ScheduleTaskTableHealthResponses = {
+    /**
+     * Task scheduled
+     */
+    200: ScheduleTaskResponse;
+};
+
+export type ScheduleTaskTableHealthResponse = ScheduleTaskTableHealthResponses[keyof ScheduleTaskTableHealthResponses];
 
 export type GetTaskQueueConfigTabularPurgeData = {
     body?: never;

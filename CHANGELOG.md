@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.41.0](https://github.com/lakekeeper/console-components/compare/v0.40.0...v0.41.0) (2026-12-21)
+
+
+### Features
+
+* regenerate the management, catalog and generic-table clients ([109f7d3](https://github.com/lakekeeper/console-components/commit/109f7d381c5fb5fd38ddf3232e82924fc72d39c6))
+* **ui:** explain an empty warehouse list ([65eb352](https://github.com/lakekeeper/console-components/commit/65eb352c9a3c2991b261cd7b37d99995dd08f092))
+* **ui:** purge choice for generic tables and a clearer namespace delete ([c44237b](https://github.com/lakekeeper/console-components/commit/c44237b1f2473bb48265dc7ecd243682f78d2ef1))
+* **ui:** share storage providers and regions ([66ffe68](https://github.com/lakekeeper/console-components/commit/66ffe68bfbb222413efe80685f72967ab125a744))
+
+## [0.40.0](https://github.com/lakekeeper/console-components/compare/v0.39.0...v0.40.0) (2026-12-21)
+
+
+### Features
+
+* **ui:** No credential option for S3 and STACKIT warehouses ([071e54b](https://github.com/lakekeeper/console-components/commit/071e54bcfec0b99efe3f271b88c5be0fc09e1fb9))
+* **ui:** one save for warehouse storage settings, picking the credential or profile route from what changed ([071e54b](https://github.com/lakekeeper/console-components/commit/071e54bcfec0b99efe3f271b88c5be0fc09e1fb9))
+* **ui:** read-only warehouse storage settings no longer look editable ([335a8d8](https://github.com/lakekeeper/console-components/commit/335a8d8f599b5e29c853c5b442e647de513a8e41))
+
+
+### Bug Fixes
+
+* **sql:** show DECIMAL values and integer sums as numbers ([aaccbc4](https://github.com/lakekeeper/console-components/commit/aaccbc4de99b581a70dd64f0255ee01d4d28fcdf))
+* **sql:** show infinite dates, dates before year 1 and nanosecond times correctly ([aaccbc4](https://github.com/lakekeeper/console-components/commit/aaccbc4de99b581a70dd64f0255ee01d4d28fcdf))
+* **sql:** show INTERVAL, UNION, FLOAT and BLOB values as DuckDB writes them ([aaccbc4](https://github.com/lakekeeper/console-components/commit/aaccbc4de99b581a70dd64f0255ee01d4d28fcdf))
+* **sql:** show NaN and infinity as nan, inf and -inf ([aaccbc4](https://github.com/lakekeeper/console-components/commit/aaccbc4de99b581a70dd64f0255ee01d4d28fcdf))
+* **sql:** show the fields of an unnamed tuple such as (1, 2) as an array ([aaccbc4](https://github.com/lakekeeper/console-components/commit/aaccbc4de99b581a70dd64f0255ee01d4d28fcdf))
+* **sql:** show values inside lists, arrays, structs and maps as DuckDB writes them ([aaccbc4](https://github.com/lakekeeper/console-components/commit/aaccbc4de99b581a70dd64f0255ee01d4d28fcdf))
+* **ui:** the column profiler reads DECIMAL columns at the right scale and shows no mean for an all-NULL column ([aaccbc4](https://github.com/lakekeeper/console-components/commit/aaccbc4de99b581a70dd64f0255ee01d4d28fcdf))
+
 ## [0.39.0](https://github.com/lakekeeper/console-components/compare/v0.38.0...v0.39.0) (2026-12-15)
 
 
