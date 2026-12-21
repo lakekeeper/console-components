@@ -95,7 +95,25 @@
          against it. The hints name the source instead, which is the part that
          actually gets confused with a service-account key. -->
     <div class="text-subtitle-2 mt-6 mb-2">Authentication</div>
-    <v-row dense class="mb-3">
+    <v-btn-toggle
+      v-model="credential['credential-type']"
+      mandatory
+      divided
+      variant="outlined"
+      density="comfortable"
+      class="mb-3">
+      <v-btn value="stackit-access-key">Access key</v-btn>
+      <v-btn :value="NO_CREDENTIAL">No credential</v-btn>
+    </v-btn-toggle>
+    <v-alert
+      v-if="credential['credential-type'] === NO_CREDENTIAL"
+      type="info"
+      variant="tonal"
+      density="compact"
+      class="mb-3">
+      Lakekeeper stores no credential for this warehouse — for buckets it can reach without one.
+    </v-alert>
+    <v-row v-else dense class="mb-3">
       <v-col cols="12" md="6">
         <v-text-field
           density="compact"
@@ -286,6 +304,7 @@
 </template>
 
 <script setup lang="ts">
+import { CREDENTIAL_MISSING, NO_CREDENTIAL } from '@/common/storageSave';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 
 const props = defineProps<{
@@ -323,8 +342,11 @@ const credential = reactive<Record<string, any>>({
 
 onMounted(() => {
   if (props.initial?.['storage-profile']) Object.assign(profile, props.initial['storage-profile']);
-  if (props.initial?.['storage-credential'])
-    Object.assign(credential, props.initial['storage-credential']);
+  const seededCredential = props.initial?.['storage-credential'];
+  if (seededCredential) Object.assign(credential, seededCredential);
+  // An explicit null is a config without a credential, as Download writes "No
+  // credential"; a config that leaves the field out keeps the default mode.
+  else if (seededCredential === null) credential['credential-type'] = NO_CREDENTIAL;
 
   const layout = profile['storage-layout'];
   if (layout?.type) {
@@ -338,6 +360,7 @@ onMounted(() => {
   useCustomEndpoint.value = !!profile.endpoint;
 
   baseline = JSON.stringify(getData());
+  profileBaseline.value = JSON.stringify(getData()['storage-profile']);
 });
 
 // Declared before the watcher below it, which clears the field the box reveals.
@@ -353,6 +376,7 @@ watch(useCustomEndpoint, (on) => {
 // editing a field and undoing it reports clean again. The watcher itself is
 // registered at the bottom of this file, once everything it reads exists.
 let baseline = '';
+const profileBaseline = ref('');
 
 const layoutType = ref<'default' | 'tabular-only' | 'full-hierarchy'>('default');
 const layoutTabular = ref('tabular-{name}-{uuid}');
@@ -427,6 +451,9 @@ function getData() {
     delete cleanProfile['credentials-group-urn'];
   }
 
+  // Sent as null: the warehouse then carries no credential at all.
+  if (credential['credential-type'] === NO_CREDENTIAL)
+    return { 'storage-profile': cleanProfile, 'storage-credential': null };
   const cleanCredential: Record<string, any> = {
     type: 'stackit',
     'credential-type': 'stackit-access-key',
@@ -440,15 +467,29 @@ function getData() {
 // Every field the template marks with `*`, for the one auth mode actually on
 // screen. The dialog gates its Verify tab on this: verifying a configuration
 // that is missing half of itself only ever reports what the form already shows.
-const isComplete = computed(() => {
-  if (!profile.bucket || dottedBucket.value || !!bucketShapeError.value) return false;
-  if (!profile.region) return false;
-  if (useCustomEndpoint.value && !profile.endpoint) return false;
-  if (profile['sts-enabled'] && !profile['credentials-group-urn']) return false;
-  return !!credential['access-key-id'] && !!credential['secret-access-key'];
+// `missingInput` names the first one still empty or invalid, so a blocked save
+// can say what to fill in; empty when nothing is missing.
+const missingInput = computed(() => {
+  if (!profile.bucket || dottedBucket.value || !!bucketShapeError.value)
+    return 'a valid bucket name';
+  if (!profile.region) return 'the region';
+  if (useCustomEndpoint.value && !profile.endpoint) return 'the endpoint';
+  if (profile['sts-enabled'] && !profile['credentials-group-urn'])
+    return 'the credentials group URN';
+  if (credential['credential-type'] === NO_CREDENTIAL) return '';
+  return credential['access-key-id'] && credential['secret-access-key'] ? '' : CREDENTIAL_MISSING;
 });
+const isComplete = computed(() => !missingInput.value);
 
-defineExpose({ getData, isComplete });
+// The dialog saves a changed profile through a different endpoint than a changed
+// credential, so it asks which half moved.
+const profileChanged = computed(
+  () =>
+    !!profileBaseline.value &&
+    JSON.stringify(getData()['storage-profile']) !== profileBaseline.value,
+);
+
+defineExpose({ getData, isComplete, missingInput, profileChanged });
 
 const showSecret = ref(false);
 

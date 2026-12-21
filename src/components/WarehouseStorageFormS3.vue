@@ -151,6 +151,16 @@
       </v-row>
     </template>
 
+    <v-alert
+      v-else-if="authMode === NO_CREDENTIAL"
+      type="info"
+      variant="tonal"
+      density="compact"
+      class="mb-2">
+      Lakekeeper stores no credential for this warehouse — for public buckets, or when access comes
+      from the assumed role below.
+    </v-alert>
+
     <v-alert v-else type="info" variant="tonal" density="compact" class="mb-2">
       Uses the IAM role attached to the Lakekeeper server. No credentials to enter.
     </v-alert>
@@ -164,7 +174,7 @@
       hint="Optional — assume this role for storage access"></v-text-field>
     <v-text-field
       density="compact"
-      v-if="authMode !== 'cloudflare-r2'"
+      v-if="authMode !== 'cloudflare-r2' && authMode !== NO_CREDENTIAL"
       v-model="credential['external-id']"
       label="External ID"
       :type="showSecret ? 'text' : 'password'"
@@ -446,6 +456,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useVisualStore } from '@/stores/visual';
+import { CREDENTIAL_MISSING, NO_CREDENTIAL } from '@/common/storageSave';
 
 export type S3Flavor = 'aws' | 'cloudflare-r2' | 'aliyun-oss' | 's3-compat';
 
@@ -489,8 +500,12 @@ const credential = reactive<Record<string, any>>({
 
 onMounted(() => {
   if (props.initial?.['storage-profile']) Object.assign(profile, props.initial['storage-profile']);
-  if (props.initial?.['storage-credential'])
-    Object.assign(credential, props.initial['storage-credential']);
+  const seededCredential = props.initial?.['storage-credential'];
+  if (seededCredential) Object.assign(credential, seededCredential);
+  // An explicit null is a config without a credential, as Download writes "No
+  // credential"; a config that leaves the field out keeps the default mode.
+  else if (seededCredential === null && authModes.value.some((m) => m.value === NO_CREDENTIAL))
+    credential['credential-type'] = NO_CREDENTIAL;
 
   const layout = profile['storage-layout'];
   if (layout?.type) {
@@ -505,12 +520,14 @@ onMounted(() => {
     );
 
   baseline = dirtySnapshot();
+  profileBaseline.value = JSON.stringify(JSON.parse(baseline)['storage-profile']);
 });
 
 // Dirty is measured against what was seeded, not against "has been typed in", so
 // editing a field and undoing it reports clean again. The watcher itself is
 // registered at the bottom of this file, once everything it reads exists.
 let baseline = '';
+const profileBaseline = ref('');
 
 // The server reads these flags as false when they are unset. An existing warehouse
 // returns them as `null`, a new profile leaves them out, and a switch turned off
@@ -608,6 +625,9 @@ function getData() {
   }
 
   const type = credential['credential-type'];
+  // Sent as null: the warehouse then carries no credential at all.
+  if (type === NO_CREDENTIAL)
+    return { 'storage-profile': cleanProfile, 'storage-credential': null };
   const keep: Record<string, string[]> = {
     'access-key': ['access-key-id', 'secret-access-key', 'external-id'],
     'aliyun-oss': ['access-key-id', 'secret-access-key', 'external-id'],
@@ -624,25 +644,36 @@ function getData() {
 // Every field the template marks with `*`, for the one auth mode actually on
 // screen. The dialog gates its Verify tab on this: verifying a configuration
 // that is missing half of itself only ever reports what the form already shows.
-const isComplete = computed(() => {
-  if (!profile.bucket) return false;
-  if (regionRequired.value && !profile.region) return false;
-  if (needsEndpoint.value && endpointRequired.value && !profile.endpoint) return false;
-  if (profile['sts-enabled'] && stsArnRequired.value && !profile['sts-role-arn']) return false;
+// `missingInput` names the first one still empty, so a blocked save can say
+// what to fill in; empty when nothing is missing.
+const missingInput = computed(() => {
+  if (!profile.bucket) return 'the bucket';
+  if (regionRequired.value && !profile.region) return 'the region';
+  if (needsEndpoint.value && endpointRequired.value && !profile.endpoint) return 'the endpoint';
+  if (profile['sts-enabled'] && stsArnRequired.value && !profile['sts-role-arn'])
+    return 'the STS role ARN';
   if (authMode.value === 'cloudflare-r2')
-    return (
-      !!credential['access-key-id'] &&
-      !!credential['secret-access-key'] &&
-      !!credential.token &&
-      !!credential['account-id']
-    );
+    return credential['access-key-id'] &&
+      credential['secret-access-key'] &&
+      credential.token &&
+      credential['account-id']
+      ? ''
+      : CREDENTIAL_MISSING;
   if (authMode.value === 'access-key' || authMode.value === 'aliyun-oss')
-    return !!credential['access-key-id'] && !!credential['secret-access-key'];
-  // System identity: the server holds the credential, there is nothing to enter.
-  return true;
+    return credential['access-key-id'] && credential['secret-access-key'] ? '' : CREDENTIAL_MISSING;
+  // System identity or No credential: there is nothing to enter.
+  return '';
+});
+const isComplete = computed(() => !missingInput.value);
+
+// The dialog saves a changed profile through a different endpoint than a changed
+// credential, so it asks which half moved. Compared the same way as `dirty`.
+const profileChanged = computed(() => {
+  if (!profileBaseline.value) return false;
+  return JSON.stringify(JSON.parse(dirtySnapshot())['storage-profile']) !== profileBaseline.value;
 });
 
-defineExpose({ getData, isComplete });
+defineExpose({ getData, isComplete, missingInput, profileChanged });
 
 const visual = useVisualStore();
 const showSecret = ref(false);
@@ -671,12 +702,17 @@ const awsSystemIdentityEnabled = computed(
 const authModes = computed(() => {
   if (props.flavor === 'cloudflare-r2') return [{ value: 'cloudflare-r2', title: 'R2 token' }];
   if (props.flavor === 'aliyun-oss') return [{ value: 'aliyun-oss', title: 'Access key' }];
-  if (props.flavor === 's3-compat') return [{ value: 'access-key', title: 'Access key' }];
+  if (props.flavor === 's3-compat')
+    return [
+      { value: 'access-key', title: 'Access key' },
+      { value: NO_CREDENTIAL, title: 'No credential' },
+    ];
   return [
     { value: 'access-key', title: 'Access key' },
     ...(awsSystemIdentityEnabled.value
       ? [{ value: 'aws-system-identity', title: 'System identity' }]
       : []),
+    { value: NO_CREDENTIAL, title: 'No credential' },
   ];
 });
 

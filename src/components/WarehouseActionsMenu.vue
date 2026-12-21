@@ -78,10 +78,10 @@ interface CatalogSettingsUpdate {
 
 const emit = defineEmits<{
   (e: 'renameWarehouse', warehouse: string): void;
-  (e: 'updateCredentials', credentials: StorageCredential): void;
+  (e: 'updateCredentials', credentials: StorageCredential | null): void;
   (
     e: 'updateProfile',
-    newProfile: { profile: StorageProfile; credentials?: StorageCredential },
+    newProfile: { profile: StorageProfile; credentials: StorageCredential | null },
   ): void;
   (e: 'updateCatalogSettings', payload: CatalogSettingsUpdate): void;
   (e: 'warehouseStatusChanged'): void;
@@ -111,11 +111,14 @@ function emitRename(name: string) {
   emit('renameWarehouse', name);
 }
 
-function updateStorageCredential(e: StorageCredential) {
+function updateStorageCredential(e: StorageCredential | null) {
   emit('updateCredentials', e);
 }
 
-function updateStorageProfile(e: { profile: StorageProfile; credentials?: StorageCredential }) {
+function updateStorageProfile(e: {
+  profile: StorageProfile;
+  credentials: StorageCredential | null;
+}) {
   emit('updateProfile', e);
 }
 
