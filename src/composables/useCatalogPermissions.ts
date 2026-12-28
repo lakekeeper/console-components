@@ -467,6 +467,8 @@ export function useWarehousePermissions(warehouseId: Ref<string> | string) {
   const canCreateNamespace = computed(() => hasPermission('create_namespace'));
   const canDelete = computed(() => hasPermission('delete'));
   const canUpdateStorage = computed(() => hasPermission('update_storage'));
+  // A profile update also replaces the credential, so it needs this right too.
+  const canUpdateStorageCredential = computed(() => hasPermission('update_storage_credential'));
   const canRename = computed(() => hasPermission('rename'));
   const canGetAllTasks = computed(() => hasPermission('get_all_tasks'));
   const canControlAllTasks = computed(() => hasPermission('control_all_tasks'));
@@ -547,6 +549,7 @@ export function useWarehousePermissions(warehouseId: Ref<string> | string) {
     canCreateNamespace,
     canDelete,
     canUpdateStorage,
+    canUpdateStorageCredential,
     canModifyWarehouse,
     canGetAllTasks,
     canControlAllTasks,

@@ -110,6 +110,7 @@ import {
   SetWarehouseProtectionResponse,
   StorageCredential,
   StorageProfile,
+  StorageSettings,
   TableAssignment,
   GenericTableAssignment,
   TabularDeleteProfile,
@@ -994,6 +995,31 @@ async function updateStorageProfile(
     return data;
   } catch (error) {
     handleError(error, 'updateStorageProfile');
+    throw error;
+  }
+}
+
+// Changes storage settings and keeps the stored credential. The server tests
+// storage access with that credential before it saves, so this takes a few
+// seconds. Errors are not reported here unless asked: the caller says them in
+// place, beside the setting that was refused.
+async function updateStorageSettings(
+  whId: string,
+  settings: StorageSettings,
+  notify?: boolean,
+): Promise<GetWarehouseResponse> {
+  try {
+    init();
+    const { data, error } = await mng.updateStorageSettings({
+      client: mngClient.client,
+      body: settings,
+      path: { warehouse_id: whId },
+    });
+    if (error) throw error;
+    if (notify) handleSuccess('updateStorageSettings', 'Storage settings saved', notify);
+    return data as GetWarehouseResponse;
+  } catch (error) {
+    handleError(error, 'updateStorageSettings', notify);
     throw error;
   }
 }
@@ -7535,6 +7561,7 @@ export function useFunctions(config?: any) {
     renameWarehouse,
     updateStorageCredential,
     updateStorageProfile,
+    updateStorageSettings,
     validateWarehouse,
     validateStorageProfile,
     validateStorageCredential,
