@@ -99,6 +99,9 @@
       {{ readonlyCredentialNote }}
     </div>
     <template v-else>
+      <div v-if="credentialKept" class="text-body-2 text-medium-emphasis mb-3">
+        {{ KEPT_CREDENTIAL_NOTE }}
+      </div>
       <v-btn-toggle
         v-model="credential['credential-type']"
         mandatory
@@ -126,8 +129,8 @@
             persistent-hint
             :label="readonly ? 'Access Key ID' : 'Access Key ID *'"
             autocomplete="username"
-            :error="!readonly && !credential['access-key-id']"
-            :rules="readonly ? [] : [rules.accessKeyId]"></v-text-field>
+            :error="!credentialLax && !credential['access-key-id']"
+            :rules="credentialLax ? [] : [rules.accessKeyId]"></v-text-field>
         </v-col>
         <v-col cols="12" md="6">
           <v-text-field
@@ -137,10 +140,10 @@
             persistent-hint
             :label="readonly ? 'Secret Access Key' : 'Secret Access Key *'"
             autocomplete="current-password"
-            :error="!readonly && !credential['secret-access-key']"
+            :error="!credentialLax && !credential['secret-access-key']"
             :type="showSecret ? 'text' : 'password'"
             :append-inner-icon="showSecret ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
-            :rules="readonly ? [] : [rules.secretAccessKey]"
+            :rules="credentialLax ? [] : [rules.secretAccessKey]"
             @click:append-inner="showSecret = !showSecret"></v-text-field>
         </v-col>
       </v-row>
@@ -310,6 +313,7 @@
 
 <script setup lang="ts">
 import { credentialNote, CREDENTIAL_MISSING, NO_CREDENTIAL } from '@/common/storageSave';
+import { anyFilled, KEPT_CREDENTIAL_NOTE, useStorageChange } from '@/composables/useStorageChange';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { STACKIT_REGIONS } from '@/common/storageRegions';
 
@@ -370,6 +374,7 @@ onMounted(() => {
 
   baseline = JSON.stringify(getData());
   profileBaseline.value = JSON.stringify(getData()['storage-profile']);
+  sealChange();
 });
 
 // Declared before the watcher below it, which clears the field the box reveals.
@@ -486,9 +491,26 @@ const missingInput = computed(() => {
   if (profile['sts-enabled'] && !profile['credentials-group-urn'])
     return 'the credentials group URN';
   if (credential['credential-type'] === NO_CREDENTIAL) return '';
-  return credential['access-key-id'] && credential['secret-access-key'] ? '' : CREDENTIAL_MISSING;
+  if (credential['access-key-id'] && credential['secret-access-key']) return '';
+  return credentialKept.value ? '' : CREDENTIAL_MISSING;
 });
 const isComplete = computed(() => !missingInput.value);
+
+// What changed against the stored profile, read from the form's own fields: the
+// payload drops the STS fields while STS is off.
+const {
+  seal: sealChange,
+  change,
+  credentialChanged,
+  credentialKept,
+} = useStorageChange({
+  raw: () => ({ ...profile, 'storage-layout': buildLayout() }),
+  credential,
+  credentialTyped: () => anyFilled(credential, ['access-key-id', 'secret-access-key']),
+  keepsCredential: () => !!props.lockLocation,
+});
+// No required marks on the credential while the stored one is kept.
+const credentialLax = computed(() => !!props.readonly || credentialKept.value);
 
 // The dialog saves a changed profile through a different endpoint than a changed
 // credential, so it asks which half moved.
@@ -502,7 +524,15 @@ const readonlyCredentialNote = computed(() =>
   credentialNote(String(credential['credential-type']), 'Access key'),
 );
 
-defineExpose({ getData, isComplete, missingInput, profileChanged });
+defineExpose({
+  getData,
+  isComplete,
+  missingInput,
+  profileChanged,
+  change,
+  credentialChanged,
+  credentialKept,
+});
 
 const showSecret = ref(false);
 

@@ -67,6 +67,9 @@
       {{ readonlyCredentialNote }}
     </div>
     <template v-else>
+      <div v-if="credentialKept" class="text-body-2 text-medium-emphasis mb-3">
+        {{ KEPT_CREDENTIAL_NOTE }}
+      </div>
       <v-btn-toggle
         v-if="authModes.length > 1"
         v-model="authMode"
@@ -90,8 +93,8 @@
               persistent-hint
               :label="readonly ? 'Access Key ID' : 'Access Key ID *'"
               autocomplete="username"
-              :error="!readonly && !credential['access-key-id']"
-              :rules="readonly ? [] : [rules.required]"></v-text-field>
+              :error="!credentialLax && !credential['access-key-id']"
+              :rules="credentialLax ? [] : [rules.required]"></v-text-field>
           </v-col>
           <v-col cols="12" md="6">
             <v-text-field
@@ -101,10 +104,10 @@
               persistent-hint
               :label="readonly ? 'Secret Access Key' : 'Secret Access Key *'"
               autocomplete="current-password"
-              :error="!readonly && !credential['secret-access-key']"
+              :error="!credentialLax && !credential['secret-access-key']"
               :type="showSecret ? 'text' : 'password'"
               :append-inner-icon="showSecret ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
-              :rules="readonly ? [] : [rules.required]"
+              :rules="credentialLax ? [] : [rules.required]"
               @click:append-inner="showSecret = !showSecret"></v-text-field>
           </v-col>
         </v-row>
@@ -117,18 +120,18 @@
               density="compact"
               v-model="credential['access-key-id']"
               :label="readonly ? 'Access Key ID' : 'Access Key ID *'"
-              :error="!readonly && !credential['access-key-id']"
-              :rules="readonly ? [] : [rules.required]"></v-text-field>
+              :error="!credentialLax && !credential['access-key-id']"
+              :rules="credentialLax ? [] : [rules.required]"></v-text-field>
           </v-col>
           <v-col cols="12" md="6">
             <v-text-field
               density="compact"
               v-model="credential['secret-access-key']"
               :label="readonly ? 'Secret Access Key' : 'Secret Access Key *'"
-              :error="!readonly && !credential['secret-access-key']"
+              :error="!credentialLax && !credential['secret-access-key']"
               :type="showSecret ? 'text' : 'password'"
               :append-inner-icon="showSecret ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
-              :rules="readonly ? [] : [rules.required]"
+              :rules="credentialLax ? [] : [rules.required]"
               @click:append-inner="showSecret = !showSecret"></v-text-field>
           </v-col>
           <v-col cols="12" md="6">
@@ -138,9 +141,9 @@
               hint="R2 API token with read/write on the bucket"
               persistent-hint
               :label="readonly ? 'Token' : 'Token *'"
-              :error="!readonly && !credential.token"
+              :error="!credentialLax && !credential.token"
               :type="showSecret ? 'text' : 'password'"
-              :rules="readonly ? [] : [rules.required]"></v-text-field>
+              :rules="credentialLax ? [] : [rules.required]"></v-text-field>
           </v-col>
           <v-col cols="12" md="6">
             <v-text-field
@@ -149,8 +152,8 @@
               hint="Cloudflare account that owns the bucket"
               persistent-hint
               :label="readonly ? 'Account ID' : 'Account ID *'"
-              :error="!readonly && !credential['account-id']"
-              :rules="readonly ? [] : [rules.required]"></v-text-field>
+              :error="!credentialLax && !credential['account-id']"
+              :rules="credentialLax ? [] : [rules.required]"></v-text-field>
           </v-col>
         </v-row>
       </template>
@@ -465,6 +468,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useVisualStore } from '@/stores/visual';
 import { credentialNote, CREDENTIAL_MISSING, NO_CREDENTIAL } from '@/common/storageSave';
 import { S3_REGIONS } from '@/common/storageRegions';
+import { anyFilled, KEPT_CREDENTIAL_NOTE, useStorageChange } from '@/composables/useStorageChange';
 
 export type S3Flavor = 'aws' | 'cloudflare-r2' | 'aliyun-oss' | 's3-compat';
 
@@ -474,6 +478,7 @@ const props = defineProps<{
   initial?: { 'storage-profile'?: any; 'storage-credential'?: any } | null;
   // An existing warehouse cannot move: the backend rejects a profile update that
   // changes the location, so those fields are read-only instead of silently failing.
+  // It also keeps its stored credential until the connection or credential changes.
   lockLocation?: boolean;
   // Shown, not edited: no required marks or errors, and the credential —
   // never returned by the API — is summarised instead of offered as empty fields.
@@ -532,6 +537,7 @@ onMounted(() => {
 
   baseline = dirtySnapshot();
   profileBaseline.value = JSON.stringify(JSON.parse(baseline)['storage-profile']);
+  sealChange();
 });
 
 // Dirty is measured against what was seeded, not against "has been typed in", so
@@ -657,6 +663,10 @@ function getData() {
 // that is missing half of itself only ever reports what the form already shows.
 // `missingInput` names the first one still empty, so a blocked save can say
 // what to fill in; empty when nothing is missing.
+// Nothing is missing while the stored credential is kept.
+function credentialMissing() {
+  return credentialKept.value ? '' : CREDENTIAL_MISSING;
+}
 const missingInput = computed(() => {
   if (!profile.bucket) return 'the bucket';
   if (regionRequired.value && !profile.region) return 'the region';
@@ -669,13 +679,42 @@ const missingInput = computed(() => {
       credential.token &&
       credential['account-id']
       ? ''
-      : CREDENTIAL_MISSING;
+      : credentialMissing();
   if (authMode.value === 'access-key' || authMode.value === 'aliyun-oss')
-    return credential['access-key-id'] && credential['secret-access-key'] ? '' : CREDENTIAL_MISSING;
+    return credential['access-key-id'] && credential['secret-access-key']
+      ? ''
+      : credentialMissing();
   // System identity or No credential: there is nothing to enter.
   return '';
 });
 const isComplete = computed(() => !missingInput.value);
+
+// What changed against the stored profile, read from the form's own fields: the
+// payload drops the STS fields while STS is off.
+function sessionTagMap() {
+  const tags = sessionTags.filter((t) => t.key.trim() && t.value.trim());
+  return Object.fromEntries(tags.map((t) => [t.key.trim(), t.value.trim()]));
+}
+const {
+  seal: sealChange,
+  change,
+  credentialChanged,
+  credentialKept,
+} = useStorageChange({
+  raw: () => ({ ...profile, 'storage-layout': buildLayout(), 'sts-session-tags': sessionTagMap() }),
+  credential,
+  credentialTyped: () =>
+    anyFilled(credential, [
+      'access-key-id',
+      'secret-access-key',
+      'token',
+      'account-id',
+      'external-id',
+    ]),
+  keepsCredential: () => !!props.lockLocation,
+});
+// No required marks on the credential while the stored one is kept.
+const credentialLax = computed(() => !!props.readonly || credentialKept.value);
 
 // The dialog saves a changed profile through a different endpoint than a changed
 // credential, so it asks which half moved. Compared the same way as `dirty`.
@@ -691,7 +730,15 @@ const readonlyCredentialNote = computed(() =>
   ),
 );
 
-defineExpose({ getData, isComplete, missingInput, profileChanged });
+defineExpose({
+  getData,
+  isComplete,
+  missingInput,
+  profileChanged,
+  change,
+  credentialChanged,
+  credentialKept,
+});
 
 const visual = useVisualStore();
 const showSecret = ref(false);

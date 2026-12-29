@@ -1,9 +1,4 @@
-import type {
-  StorageLayout,
-  StorageProfile,
-  StorageSettings,
-  StorageCredentialType,
-} from '@/gen/management/types.gen';
+import type { StorageLayout, StorageSettings } from '@/gen/management/types.gen';
 
 // The storage settings of a warehouse change without the credential
 // (`PATCH …/storage/settings`). Everything else in the profile is the
@@ -177,28 +172,6 @@ export const STORAGE_SETTING_FIELDS: Record<SettingsStorageType, SettingField[]>
   ],
 };
 
-export function settingFields(profile: StorageProfile | undefined): SettingField[] {
-  if (!profile) return [];
-  return STORAGE_SETTING_FIELDS[profile.type as SettingsStorageType] ?? [];
-}
-
-// A Cloudflare R2 or Alibaba Cloud OSS credential vends only through STS, so the
-// server keeps `sts-enabled` on whatever is sent.
-export function stsFixedOn(credentialType: StorageCredentialType | null | undefined): string {
-  if (!credentialType || credentialType.type !== 's3') return '';
-  if (credentialType['credential-type'] === 'cloudflare-r2')
-    return 'Always on with a Cloudflare R2 credential.';
-  if (credentialType['credential-type'] === 'aliyun-oss')
-    return 'Always on with an Alibaba Cloud OSS credential.';
-  return '';
-}
-
-// The stored value; a missing field and `null` both mean "the default".
-export function storedSetting(profile: StorageProfile | undefined, key: string): SettingValue {
-  const value = (profile as Record<string, unknown> | undefined)?.[key];
-  return value === undefined ? null : (value as SettingValue);
-}
-
 // "default" and no layout are the same layout.
 function normalizeLayout(value: SettingValue): SettingValue {
   if (value && typeof value === 'object' && value.type === 'default') return null;
@@ -249,47 +222,103 @@ export function settingsPatch(
   return body as StorageSettings;
 }
 
-// --- Connection --------------------------------------------------------------
+// --- What changed in a storage form ------------------------------------------
 
-const ACRONYMS: Record<string, string> = {
-  arn: 'ARN',
-  sts: 'STS',
-  kms: 'KMS',
-  id: 'ID',
-  url: 'URL',
-  aws: 'AWS',
-  md5: 'MD5',
-  sas: 'SAS',
-  s3: 'S3',
-};
-
-export function humanizeKey(key: string): string {
-  const words = key.split('-').map((w) => ACRONYMS[w] ?? w);
-  const first = words[0] ?? '';
-  words[0] = first === first.toUpperCase() ? first : first.charAt(0).toUpperCase() + first.slice(1);
-  return words.join(' ');
+export interface StorageChange {
+  // The settings that differ, with the value to send.
+  settings: Record<string, SettingValue>;
+  // A field outside the settings differs: only a full profile update, which
+  // carries the credential, can save it.
+  connectionChanged: boolean;
 }
 
-function displayValue(value: unknown): string {
-  if (value === null || value === undefined || value === '') return '';
-  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-  if (typeof value === 'object') {
-    const entries = Object.entries(value as Record<string, unknown>);
-    if (entries.length === 0) return '';
-    return entries.map(([k, v]) => `${k}=${String(v)}`).join(', ');
+export const NO_STORAGE_CHANGE: StorageChange = { settings: {}, connectionChanged: false };
+
+function settingValue(field: SettingField, raw: unknown): SettingValue {
+  if (raw === undefined || raw === null || raw === '') return null;
+  if (field.kind === 'seconds') {
+    const n = typeof raw === 'number' ? raw : Number(raw);
+    return Number.isNaN(n) ? (raw as SettingValue) : n;
   }
-  return String(value);
+  return raw as SettingValue;
 }
 
-// The profile fields that are not settings, as label/value pairs. Empty fields are
-// left out: an empty row reads as a value waiting to be filled in.
-export function connectionFields(
-  profile: StorageProfile | undefined,
-): { key: string; label: string; value: string }[] {
-  if (!profile) return [];
-  const settings = new Set(settingFields(profile).map((f) => f.key));
-  return Object.entries(profile as Record<string, unknown>)
-    .filter(([key]) => key !== 'type' && !settings.has(key))
-    .map(([key, value]) => ({ key, label: humanizeKey(key), value: displayValue(value) }))
-    .filter((row) => row.value !== '');
+// A field the server reads as unset: missing, null, empty, false, or an empty
+// list or map. Forms write each of these for "nothing" at different times.
+function unsetLike(value: unknown): boolean {
+  if (value === undefined || value === null || value === '' || value === false) return true;
+  if (Array.isArray(value)) return value.length === 0;
+  if (typeof value === 'object') return Object.keys(value as object).length === 0;
+  return false;
 }
+
+function stableJson(value: unknown): string {
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const obj = value as Record<string, unknown>;
+    return `{${Object.keys(obj)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${stableJson(obj[k])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+// Compares a form's own fields before and after editing. The forms drop the
+// fields of a switched-off path from what they send, so comparing what they
+// send would read "STS off" as a changed role ARN; their own fields keep it.
+export function profileChange(
+  type: string,
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+): StorageChange {
+  const fields = STORAGE_SETTING_FIELDS[type as SettingsStorageType] ?? [];
+  const settingKeys = new Set(fields.map((f) => f.key));
+  const settings: Record<string, SettingValue> = {};
+  for (const field of fields) {
+    const a = settingValue(field, before[field.key]);
+    const b = settingValue(field, after[field.key]);
+    if (!sameSetting(effectiveSetting(field, a), effectiveSetting(field, b)))
+      settings[field.key] = b;
+  }
+  let connectionChanged = false;
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    if (key === 'type' || settingKeys.has(key)) continue;
+    const a = before[key];
+    const b = after[key];
+    if (unsetLike(a) && unsetLike(b)) continue;
+    if (stableJson(a) !== stableJson(b)) {
+      connectionChanged = true;
+      break;
+    }
+  }
+  return { settings, connectionChanged };
+}
+
+// The first setting that cannot be sent, as "Label: reason"; '' when all can.
+export function settingsProblem(type: string, settings: Record<string, SettingValue>): string {
+  for (const field of STORAGE_SETTING_FIELDS[type as SettingsStorageType] ?? []) {
+    if (!(field.key in settings)) continue;
+    const problem = settingProblem(field, settings[field.key]);
+    if (problem) return `${field.label}: ${problem}`;
+  }
+  return '';
+}
+
+// --- Saving errors -------------------------------------------------------------
+
+export function isNetworkError(error: unknown): boolean {
+  const message = (error as { message?: string })?.message ?? String(error ?? '');
+  return error instanceof TypeError || /Failed to fetch|NetworkError|Load failed/i.test(message);
+}
+
+// A failed access test names the check that failed and, in its stack, every
+// other one; all of them are about the storage, so all are shown.
+export function storageValidationMessage(error: unknown): string {
+  const model = (error as { error?: { message?: string; stack?: string[] } })?.error;
+  if (!model?.message?.startsWith('Storage validation failed')) return '';
+  const others = (model.stack ?? []).filter((line) => line.startsWith('Also failed'));
+  return [model.message, ...others].join(' ');
+}
+
+export const SETTINGS_UNREACHABLE =
+  'Could not reach the server to save the storage settings. Servers older than Lakekeeper 0.16 cannot change settings without the credential: enter the credential and save again.';

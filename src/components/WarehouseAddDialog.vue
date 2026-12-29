@@ -112,10 +112,7 @@
                 <v-icon v-else :color="prov.color" size="20" class="mr-3">{{ prov.icon }}</v-icon>
                 {{ prov.title }}
                 <v-icon
-                  v-if="
-                    (storageFormDirty || settingsDirtyCount > 0) &&
-                    prov.value === storageCredentialType
-                  "
+                  v-if="storageFormDirty && prov.value === storageCredentialType"
                   color="primary"
                   size="10"
                   class="ml-2">
@@ -399,88 +396,16 @@
                     The profile is shown read-only.
                   </v-alert>
                   <v-alert
-                    v-else-if="isSettingsFlow && connectionEditing"
+                    v-else-if="isSettingsFlow"
                     type="info"
                     variant="tonal"
                     density="compact"
                     class="mb-4">
-                    Changing the connection replaces the whole storage profile. The credential is
-                    never shown, so enter it again. The new profile must keep the same location —
-                    the region may only change if an endpoint is set.
-                    <template #append>
-                      <v-btn size="small" variant="text" @click="leaveConnectionEditing">
-                        Cancel
-                      </v-btn>
-                    </template>
+                    Settings such as token lifetimes, signing and layout save without the
+                    credential. Changing the connection or the credential needs the credential
+                    entered again: it is never shown. The location stays — the region may only
+                    change if an endpoint is set.
                   </v-alert>
-
-                  <!-- Settings change without the credential; the connection is
-                       shown and changes only through the full form below. -->
-                  <template v-if="isSettingsFlow && !connectionEditing && props.warehouse">
-                    <WarehouseStorageSettings
-                      ref="settingsCardRef"
-                      :warehouse="props.warehouse"
-                      :editable="mayStorage"
-                      @dirty="settingsDirtyCount = $event"
-                      @saved="emit('storageSettingsChanged')"
-                      @stale="emit('storageSettingsChanged')"></WarehouseStorageSettings>
-
-                    <v-card variant="flat" class="mb-4">
-                      <v-card-item class="pb-1">
-                        <template #prepend>
-                          <v-icon color="primary">mdi-database-lock-outline</v-icon>
-                        </template>
-                        <v-card-title class="text-subtitle-1 font-weight-medium">
-                          Connection
-                        </v-card-title>
-                        <v-card-subtitle>
-                          Where the data is and how Lakekeeper reaches it. Changes need the
-                          credential.
-                        </v-card-subtitle>
-                      </v-card-item>
-                      <v-card-text>
-                        <v-row dense>
-                          <v-col
-                            v-for="row in connectionRows"
-                            :key="row.key"
-                            cols="12"
-                            sm="6"
-                            md="4">
-                            <div class="text-caption text-medium-emphasis">{{ row.label }}</div>
-                            <div class="text-body-2" style="word-break: break-all">
-                              {{ row.value }}
-                            </div>
-                          </v-col>
-                        </v-row>
-                        <div v-if="connectionCredentialNote" class="text-body-2 mt-3">
-                          <v-icon size="16" class="mr-1">mdi-key-outline</v-icon>
-                          {{ connectionCredentialNote }}
-                        </div>
-                        <div class="d-flex align-center flex-wrap mt-4" style="gap: 8px">
-                          <v-btn
-                            v-if="mayConnection"
-                            size="small"
-                            variant="outlined"
-                            prepend-icon="mdi-pencil-outline"
-                            :disabled="settingsDirtyCount > 0"
-                            @click="connectionEditing = true">
-                            Change connection…
-                          </v-btn>
-                          <span
-                            v-if="mayConnection && settingsDirtyCount > 0"
-                            class="text-caption text-medium-emphasis">
-                            Save or undo the setting changes first.
-                          </span>
-                          <span
-                            v-else-if="mayStorage && deniedConnection"
-                            class="text-caption text-medium-emphasis">
-                            Changing the connection also needs the right to update the storage
-                            credential.
-                          </span>
-                        </div>
-                      </v-card-text>
-                    </v-card>
-                  </template>
 
                   <v-alert
                     v-if="isSettingsFlow && saveErrors?.storage"
@@ -490,81 +415,87 @@
                     class="mb-4">
                     {{ saveErrors.storage }}
                   </v-alert>
+                  <v-alert
+                    v-if="isSettingsFlow && settingsSaveError"
+                    :type="settingsSaveError.conflict ? 'warning' : 'error'"
+                    variant="tonal"
+                    density="compact"
+                    class="mb-4">
+                    {{ settingsSaveError.text }}
+                  </v-alert>
 
-                  <template v-if="isCreateFlow || connectionEditing">
-                    <!-- Read-only for whoever may not update storage: the forms are
+                  <!-- Read-only for whoever may not update storage: the forms are
                        other components, so the lock reaches them as defaults. -->
-                    <v-defaults-provider :defaults="storageFormDefaults">
-                      <div :class="{ 'storage-form-readonly': !mayStorage && isSettingsFlow }">
-                        <WarehouseStorageFormS3
-                          v-if="s3Flavor"
-                          ref="storageFormRef"
-                          :key="`${storageCredentialType}-${importKey}`"
-                          :flavor="s3Flavor"
-                          :initial="currentInitial"
-                          :lock-location="isSettingsFlow"
-                          :readonly="!mayStorage && isSettingsFlow"
-                          @dirty="onStorageDirty"></WarehouseStorageFormS3>
-                        <WarehouseStorageFormAzure
-                          v-else-if="storageCredentialType === 'AZURE'"
-                          ref="storageFormRef"
-                          :key="`AZURE-${importKey}`"
-                          :initial="currentInitial"
-                          :lock-location="isSettingsFlow"
-                          :readonly="!mayStorage && isSettingsFlow"
-                          @dirty="onStorageDirty"></WarehouseStorageFormAzure>
-                        <WarehouseStorageFormGCS
-                          v-else-if="storageCredentialType === 'GCS'"
-                          ref="storageFormRef"
-                          :key="`GCS-${importKey}`"
-                          :initial="currentInitial"
-                          :lock-location="isSettingsFlow"
-                          :readonly="!mayStorage && isSettingsFlow"
-                          @dirty="onStorageDirty"></WarehouseStorageFormGCS>
-                        <WarehouseStorageFormOneLake
-                          v-else-if="storageCredentialType === 'ONELAKE'"
-                          ref="storageFormRef"
-                          :key="`ONELAKE-${importKey}`"
-                          :initial="currentInitial"
-                          :lock-location="isSettingsFlow"
-                          :readonly="!mayStorage && isSettingsFlow"
-                          @dirty="onStorageDirty"></WarehouseStorageFormOneLake>
-                        <WarehouseStorageFormStackit
-                          v-else-if="storageCredentialType === 'STACKIT'"
-                          ref="storageFormRef"
-                          :key="`STACKIT-${importKey}`"
-                          :initial="currentInitial"
-                          :lock-location="isSettingsFlow"
-                          :readonly="!mayStorage && isSettingsFlow"
-                          @dirty="onStorageDirty"></WarehouseStorageFormStackit>
-                      </div>
-                    </v-defaults-provider>
-
-                    <!-- Do not invite an action the buttons currently refuse. -->
-                    <v-alert
-                      v-if="isCreateFlow && !canSubmit"
-                      type="error"
-                      variant="tonal"
-                      density="compact"
-                      class="mt-4">
-                      {{ blockedReason }}
-                      <template #append>
-                        <v-btn variant="text" size="small" @click="pane = 'SETTINGS'">
-                          Go to Settings
-                        </v-btn>
-                      </template>
-                    </v-alert>
-
-                    <div ref="verifyReportRef">
-                      <WarehouseValidationReport
-                        v-if="validationReport || validationError || validationLoading"
-                        class="mt-4"
-                        :report="validationReport"
-                        :loading="validationLoading"
-                        :error="validationError"
-                        hide-close></WarehouseValidationReport>
+                  <v-defaults-provider :defaults="storageFormDefaults">
+                    <div :class="{ 'storage-form-readonly': !mayStorage && isSettingsFlow }">
+                      <WarehouseStorageFormS3
+                        v-if="s3Flavor"
+                        ref="storageFormRef"
+                        :key="`${storageCredentialType}-${importKey}`"
+                        :flavor="s3Flavor"
+                        :initial="currentInitial"
+                        :lock-location="isSettingsFlow"
+                        :readonly="!mayStorage && isSettingsFlow"
+                        @dirty="onStorageDirty"></WarehouseStorageFormS3>
+                      <WarehouseStorageFormAzure
+                        v-else-if="storageCredentialType === 'AZURE'"
+                        ref="storageFormRef"
+                        :key="`AZURE-${importKey}`"
+                        :initial="currentInitial"
+                        :lock-location="isSettingsFlow"
+                        :readonly="!mayStorage && isSettingsFlow"
+                        @dirty="onStorageDirty"></WarehouseStorageFormAzure>
+                      <WarehouseStorageFormGCS
+                        v-else-if="storageCredentialType === 'GCS'"
+                        ref="storageFormRef"
+                        :key="`GCS-${importKey}`"
+                        :initial="currentInitial"
+                        :lock-location="isSettingsFlow"
+                        :readonly="!mayStorage && isSettingsFlow"
+                        @dirty="onStorageDirty"></WarehouseStorageFormGCS>
+                      <WarehouseStorageFormOneLake
+                        v-else-if="storageCredentialType === 'ONELAKE'"
+                        ref="storageFormRef"
+                        :key="`ONELAKE-${importKey}`"
+                        :initial="currentInitial"
+                        :lock-location="isSettingsFlow"
+                        :readonly="!mayStorage && isSettingsFlow"
+                        @dirty="onStorageDirty"></WarehouseStorageFormOneLake>
+                      <WarehouseStorageFormStackit
+                        v-else-if="storageCredentialType === 'STACKIT'"
+                        ref="storageFormRef"
+                        :key="`STACKIT-${importKey}`"
+                        :initial="currentInitial"
+                        :lock-location="isSettingsFlow"
+                        :readonly="!mayStorage && isSettingsFlow"
+                        @dirty="onStorageDirty"></WarehouseStorageFormStackit>
                     </div>
-                  </template>
+                  </v-defaults-provider>
+
+                  <!-- Do not invite an action the buttons currently refuse. -->
+                  <v-alert
+                    v-if="isCreateFlow && !canSubmit"
+                    type="error"
+                    variant="tonal"
+                    density="compact"
+                    class="mt-4">
+                    {{ blockedReason }}
+                    <template #append>
+                      <v-btn variant="text" size="small" @click="pane = 'SETTINGS'">
+                        Go to Settings
+                      </v-btn>
+                    </template>
+                  </v-alert>
+
+                  <div ref="verifyReportRef">
+                    <WarehouseValidationReport
+                      v-if="validationReport || validationError || validationLoading"
+                      class="mt-4"
+                      :report="validationReport"
+                      :loading="validationLoading"
+                      :error="validationError"
+                      hide-close></WarehouseValidationReport>
+                  </div>
                 </div>
 
                 <div v-show="pane === 'CONNECT'">
@@ -658,7 +589,7 @@
           Reset
         </v-btn>
         <v-btn
-          v-else-if="isProviderPane && connectionEditing"
+          v-else-if="isProviderPane && mayStorage"
           size="small"
           variant="outlined"
           prepend-icon="mdi-restore"
@@ -693,12 +624,12 @@
           </v-btn>
         </template>
 
-        <template v-if="isProviderPane && connectionEditing">
+        <template v-if="isProviderPane && mayStorage">
           <!-- Beside the update it qualifies, as Verify sits beside Create in the
                create flow. Credentials are never returned by the API, so an
                untouched settings form has none to verify with; the tooltip sits on
                a wrapper because a disabled button reports no hover. -->
-          <v-tooltip location="top" :disabled="storageFormComplete" :text="verifyBlockedHint">
+          <v-tooltip location="top" :disabled="canVerify" :text="verifyBlockedHint">
             <template #activator="{ props: tip }">
               <span v-bind="tip">
                 <v-btn
@@ -707,7 +638,7 @@
                   color="secondary"
                   prepend-icon="mdi-shield-search"
                   :loading="validationLoading"
-                  :disabled="validationLoading || !storageFormComplete"
+                  :disabled="validationLoading || !canVerify"
                   @click="runVerify">
                   Verify
                 </v-btn>
@@ -729,9 +660,9 @@
                   :variant="canUpdateStorage ? 'flat' : 'outlined'"
                   prepend-icon="mdi-content-save-outline"
                   :disabled="!canUpdateStorage"
-                  :loading="updating"
+                  :loading="updating || settingsSaving"
                   @click="submitStorage">
-                  Save storage
+                  {{ storageRoute === 'settings' ? 'Save storage settings' : 'Save storage' }}
                 </v-btn>
               </span>
             </template>
@@ -774,7 +705,6 @@ import WarehouseStorageFormGCS from './WarehouseStorageFormGCS.vue';
 import WarehouseStorageFormOneLake from './WarehouseStorageFormOneLake.vue';
 import WarehouseStorageFormStackit from './WarehouseStorageFormStackit.vue';
 import WarehouseValidationReport from './WarehouseValidationReport.vue';
-import WarehouseStorageSettings from './WarehouseStorageSettings.vue';
 import ComputeConnectPanel from './ComputeConnectPanel.vue';
 
 import {
@@ -788,16 +718,21 @@ import {
   TabularDeleteProfile,
   ValidateWarehouseResponse,
 } from '../gen/management/types.gen';
-import { Intent, ObjectType } from '../common/enums';
+import { Intent, ObjectType, Type } from '../common/enums';
 import { WarehousObject } from '@/common/interfaces';
 import { useOfferedStorageProviders, useStorageProviders } from '@/composables/useStorageProviders';
+import { CREDENTIAL_MISSING, NO_CREDENTIAL, storageSaveRoute } from '@/common/storageSave';
 import {
-  CREDENTIAL_MISSING,
-  NO_CREDENTIAL,
-  credentialNote,
-  storageSaveRoute,
-} from '@/common/storageSave';
-import { connectionFields, humanizeKey } from '@/common/storageSettings';
+  isNetworkError,
+  SETTINGS_UNREACHABLE,
+  settingsPatch,
+  settingsProblem,
+  storageValidationMessage,
+  type SettingsStorageType,
+  type StorageChange,
+} from '@/common/storageSettings';
+import { getErrorCode } from '@/common/errorUtils';
+import { tagRefusal } from '@/composables/useTagRights';
 import { useUserStore } from '../stores/user';
 import { useMenuBoundary } from '@/composables/useMenuBoundary';
 import { useWarehousePermissions } from '@/composables/useCatalogPermissions';
@@ -862,8 +797,8 @@ const emit = defineEmits<{
   (e: 'cancel'): void;
   (e: 'close'): void;
   (e: 'renameWarehouse', name: string): void;
-  // Settings saved without the credential, or the save met a newer warehouse:
-  // either way the parent re-reads it.
+  // Settings were saved without the credential, or the save found the warehouse
+  // changed meanwhile: either way the parent reads it again.
   (e: 'storageSettingsChanged'): void;
   (e: 'updateCredentials', credentials: StorageCredential | null): void;
   (
@@ -930,14 +865,6 @@ const maySoftDeletion = computed(() => mayChange(warehousePerms.canModifySoftDel
 const mayStorage = computed(
   () => !managedLocked.value && mayChange(warehousePerms.canUpdateStorage.value),
 );
-// The full form replaces the profile and the credential, so it needs both rights.
-// Settings alone need only update_storage (and the read this dialog already did).
-const mayConnection = computed(
-  () => mayStorage.value && mayChange(warehousePerms.canUpdateStorageCredential.value),
-);
-const deniedConnection = computed(() =>
-  deniedChange(warehousePerms.canUpdateStorageCredential.value),
-);
 const deniedRename = computed(
   () => managedLocked.value || deniedChange(warehousePerms.canRename.value),
 );
@@ -981,25 +908,6 @@ const storageFormDefaults = computed(() =>
 const importKey = ref(0);
 // Reported by the storage pane, which owns its own state.
 const storageFormDirty = ref(false);
-// Settings flow: the full form is shown only after "Change connection…".
-const connectionEditing = ref(false);
-// Unsaved edits in the storage settings card.
-const settingsDirtyCount = ref(0);
-const settingsCardRef = ref<{ reset: () => void } | null>(null);
-
-const connectionRows = computed(() => connectionFields(props.warehouse?.['storage-profile']));
-const connectionCredentialNote = computed(() => {
-  const type = props.warehouse?.['storage-credential-type'];
-  if (type === undefined) return '';
-  if (type === null) return credentialNote(NO_CREDENTIAL, '');
-  const mode = String(type['credential-type'] ?? '');
-  return credentialNote(mode, humanizeKey(mode));
-});
-
-function leaveConnectionEditing() {
-  resetProviderPane();
-  connectionEditing.value = false;
-}
 // The provider an imported file named, which holds the rail the same way typing
 // into a form does. An import seeds the pane without dirtying it — the seed is
 // its baseline — so the dirty flag alone would leave the other providers open,
@@ -1399,12 +1307,47 @@ const catalogSettingsDirty = computed(
 const canSaveSettings = computed(
   () => catalogSettingsDirty.value && warehouseName.value.trim().length > 0 && !nameTaken.value,
 );
-// Either route sends a credential, and the API never returns the stored one, so
-// a save needs a whole form — the same gate Verify uses.
+// Settings alone save without the credential. A changed connection or credential
+// sends the whole profile with the credential, which the API never returns, so
+// that save needs a whole form — the same gate Verify uses.
+const storageRoute = computed<'settings' | 'credential' | 'profile' | null>(() => {
+  const form = storageFormRef.value;
+  if (!storageFormDirty.value || !form) return null;
+  // A form that does not report is taken to have changed everything.
+  if (!form.change) return storageProfileChanged.value ? 'profile' : 'credential';
+  const settingsEdited = Object.keys(form.change.settings).length > 0;
+  if (!form.change.connectionChanged && !form.credentialChanged)
+    return settingsEdited ? 'settings' : null;
+  // A credential update leaves the profile alone, so edited settings ride with
+  // the whole profile instead.
+  return form.change.connectionChanged || settingsEdited ? 'profile' : 'credential';
+});
+const settingsEditProblem = computed(() => {
+  const form = storageFormRef.value;
+  const type = props.warehouse?.['storage-profile']?.type;
+  if (storageRoute.value !== 'settings' || !form?.change || !type) return '';
+  return settingsProblem(type, form.change.settings);
+});
+// Changing the connection or the credential also needs the credential right.
+const credentialRightMissing = computed(
+  () =>
+    isSettingsFlow.value &&
+    (storageRoute.value === 'profile' || storageRoute.value === 'credential') &&
+    deniedChange(warehousePerms.canUpdateStorageCredential.value),
+);
 const canUpdateStorage = computed(
-  () => storageFormDirty.value && storageFormComplete.value && !updating.value,
+  () =>
+    storageRoute.value !== null &&
+    storageFormComplete.value &&
+    !settingsEditProblem.value &&
+    !credentialRightMissing.value &&
+    !updating.value &&
+    !settingsSaving.value,
 );
 const saveStorageBlockedHint = computed(() => {
+  if (settingsEditProblem.value) return settingsEditProblem.value;
+  if (credentialRightMissing.value)
+    return 'Changing the connection or the credential also needs the right to update the storage credential. Settings alone save without it.';
   if (!storageFormDirty.value || storageFormComplete.value) return '';
   const missing = storageFormMissing.value;
   if (missing && missing !== CREDENTIAL_MISSING) return `Fill in ${missing} to save.`;
@@ -1467,6 +1410,9 @@ const storageFormRef = ref<{
   isComplete?: boolean;
   missingInput?: string;
   profileChanged?: boolean;
+  change?: StorageChange;
+  credentialChanged?: boolean;
+  credentialKept?: boolean;
 } | null>(null);
 
 // The provider catalogue and the deployment's order/hidden hints are shared with
@@ -1618,6 +1564,11 @@ const storageFormMissing = computed<string>(() => storageFormRef.value?.missingI
 // A form that does not report is taken to have changed its profile, the route
 // that sends everything.
 const storageProfileChanged = computed(() => storageFormRef.value?.profileChanged ?? true);
+// Verifying checks the configuration with the credential in the form, so a kept
+// (unseen) credential leaves nothing to verify with.
+const canVerify = computed(
+  () => storageFormComplete.value && !storageFormRef.value?.credentialKept,
+);
 
 const verifyBlockedHint =
   'Fill in the storage provider form — including its credentials — to verify this configuration. Test access, in Settings, checks the credentials the warehouse already has.';
@@ -1734,13 +1685,13 @@ const canSubmit = computed(
 const confirmCloseOpen = ref(false);
 const hasUnsaved = computed(() => {
   if (isCreateFlow.value) return storageFormDirty.value || warehouseName.value.trim().length > 0;
-  return catalogSettingsDirty.value || storageFormDirty.value || settingsDirtyCount.value > 0;
+  return catalogSettingsDirty.value || storageFormDirty.value;
 });
 const unsavedSummary = computed(() => {
   if (isCreateFlow.value) return 'This warehouse has not been created yet, so everything entered';
   const panes = [
     catalogSettingsDirty.value ? 'Settings' : null,
-    storageFormDirty.value || settingsDirtyCount.value > 0 ? currentProviderTitle.value : null,
+    storageFormDirty.value ? currentProviderTitle.value : null,
   ].filter(Boolean);
   return `Unsaved changes in ${panes.join(' and ')}`;
 });
@@ -1758,8 +1709,6 @@ function discardAndClose() {
     seedStorageFromWarehouse(props.warehouse);
     resetProviderPane();
     resetSettingsPane();
-    settingsCardRef.value?.reset();
-    connectionEditing.value = false;
   }
   cancelDialog();
 }
@@ -1774,6 +1723,7 @@ function cancelDialog() {
 // mutates the seed, so remounting it is enough to restore the loaded values.
 function resetProviderPane() {
   storageFormDirty.value = false;
+  settingsSaveError.value = null;
   validationReport.value = null;
   validationError.value = null;
   importKey.value++;
@@ -1803,9 +1753,67 @@ function handleReset() {
 }
 
 // --- Settings flow: one action per pane, each its own request ----------------
+const settingsSaving = ref(false);
+const settingsSaveError = ref<{ text: string; conflict: boolean } | null>(null);
+
+// Settings go straight to the server, which tests storage access with the stored
+// credential before it saves. Errors stay in the pane, beside the form.
+async function saveStorageSettings() {
+  const form = storageFormRef.value;
+  const warehouse = props.warehouse;
+  const warehouseId = warehouse?.['warehouse-id'] || warehouse?.id;
+  const type = warehouse?.['storage-profile']?.type;
+  if (!form?.change || !warehouseId || !type) return;
+  const edits = form.change.settings;
+  settingsSaving.value = true;
+  settingsSaveError.value = null;
+  try {
+    const updated = await functions.updateStorageSettings(
+      warehouseId,
+      settingsPatch(type as SettingsStorageType, edits),
+      false,
+    );
+    const count = Object.keys(edits).length;
+    visual.setSnackbarMsg({
+      function: 'updateStorageSettings',
+      text: count === 1 ? 'Storage setting saved' : `${count} storage settings saved`,
+      ttl: 3000,
+      ts: Date.now(),
+      type: Type.SUCCESS,
+    });
+    emit('storageSettingsChanged');
+    // Show what is now stored, then close, as the other storage saves do.
+    seedStorageFromWarehouse(updated ?? warehouse);
+    resetProviderPane();
+    cancelDialog();
+  } catch (error) {
+    if (getErrorCode(error) === 409) {
+      // The parent reads the warehouse again; the edits stay for another save.
+      emit('storageSettingsChanged');
+      settingsSaveError.value = {
+        conflict: true,
+        text: 'The warehouse changed while you were editing. It has been read again and your changes are kept: save again to apply them.',
+      };
+      return;
+    }
+    const text =
+      storageValidationMessage(error) ||
+      (isNetworkError(error) ? SETTINGS_UNREACHABLE : '') ||
+      tagRefusal(error, 'change the storage settings');
+    settingsSaveError.value = { conflict: false, text };
+  } finally {
+    settingsSaving.value = false;
+  }
+}
+
 function submitStorage() {
+  if (!canUpdateStorage.value) return;
+  if (storageRoute.value === 'settings') {
+    saveStorageSettings();
+    return;
+  }
   const data = currentStorageData();
-  if (!data || !canUpdateStorage.value) return;
+  if (!data) return;
   const save = storageSaveRoute(
     data as {
       'storage-profile': StorageProfile;
@@ -2032,7 +2040,6 @@ watch(
       seedSettingsFromWarehouse();
     }
     resetProviderPane();
-    connectionEditing.value = false;
     // Re-seeded above, so nothing is dirty and the unsaved-changes guard has
     // nothing to warn about.
     cancelDialog();

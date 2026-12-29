@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
-  connectionFields,
-  humanizeKey,
+  isNetworkError,
+  profileChange,
   sameSetting,
-  settingFields,
   settingProblem,
   settingsPatch,
-  storedSetting,
-  stsFixedOn,
+  settingsProblem,
+  storageValidationMessage,
   STORAGE_SETTING_FIELDS,
 } from './storageSettings';
 
@@ -74,13 +73,12 @@ describe('storage settings catalogue', () => {
   });
 
   it('has no settings for an unknown type', () => {
-    expect(settingFields({ type: 'other' } as never)).toEqual([]);
+    expect(profileChange('other', {}, { a: 1 }).settings).toEqual({});
   });
 });
 
 describe('values', () => {
   it('treats a missing field, null and the default layout as the same', () => {
-    expect(storedSetting({ type: 'gcs', bucket: 'b' } as never, 'storage-layout')).toBeNull();
     expect(sameSetting(null, { type: 'default' })).toBe(true);
     expect(sameSetting({ type: 'tabular-only', tabular: '{uuid}' }, null)).toBe(false);
     expect(
@@ -124,37 +122,81 @@ describe('values', () => {
       'allow-object-tagging': null,
     });
   });
+});
 
-  it('fixes STS on for R2 and OSS credentials only', () => {
-    expect(stsFixedOn({ type: 's3', 'credential-type': 'cloudflare-r2' } as never)).toMatch('R2');
-    expect(stsFixedOn({ type: 's3', 'credential-type': 'aliyun-oss' } as never)).toMatch('OSS');
-    expect(stsFixedOn({ type: 's3', 'credential-type': 'access-key' } as never)).toBe('');
-    expect(stsFixedOn(null)).toBe('');
+const S3 = {
+  type: 's3',
+  bucket: 'b',
+  region: 'us-east-1',
+  'sts-enabled': true,
+  'sts-role-arn': 'arn:aws:iam::1:role/x',
+  'sts-token-validity-seconds': 3600,
+  'remote-signing-enabled': true,
+  'storage-layout': { type: 'default' },
+  'sts-session-tags': {},
+};
+
+describe('what a form changed', () => {
+  it('finds nothing in an untouched form', () => {
+    expect(profileChange('s3', S3, { ...S3 })).toEqual({ settings: {}, connectionChanged: false });
+  });
+
+  it('reports settings alone, with the value to send', () => {
+    const change = profileChange('s3', S3, {
+      ...S3,
+      'sts-enabled': false,
+      'sts-token-validity-seconds': '7200',
+    });
+    expect(change).toEqual({
+      settings: { 'sts-enabled': false, 'sts-token-validity-seconds': 7200 },
+      connectionChanged: false,
+    });
+  });
+
+  it('reports a connection field', () => {
+    expect(profileChange('s3', S3, { ...S3, region: 'eu-west-1' }).connectionChanged).toBe(true);
+    expect(
+      profileChange('s3', S3, { ...S3, 'sts-session-tags': { team: 'a' } }).connectionChanged,
+    ).toBe(true);
+  });
+
+  it('reads unset values as the same', () => {
+    const before = { ...S3, endpoint: null, 'path-style-access': null };
+    const after = { ...S3, endpoint: '', 'path-style-access': false, 'aws-kms-key-arn': undefined };
+    expect(profileChange('s3', before, after).connectionChanged).toBe(false);
+  });
+
+  it('does not count a value equal to the default as a change', () => {
+    const before = { type: 'adls', 'account-name': 'a', filesystem: 'f' };
+    const after = { ...before, 'sas-enabled': true, 'storage-layout': { type: 'default' } };
+    expect(profileChange('adls', before, after).settings).toEqual({});
+  });
+
+  it('names the first setting that cannot be sent', () => {
+    expect(settingsProblem('onelake', { 'sas-token-validity-seconds': 4000 })).toBe(
+      'Token validity (seconds): At most 3600 seconds.',
+    );
+    expect(settingsProblem('onelake', { 'sas-token-validity-seconds': 600 })).toBe('');
   });
 });
 
-describe('connection', () => {
-  it('shows the profile fields that are not settings, skipping empty ones', () => {
-    const rows = connectionFields({
-      type: 's3',
-      bucket: 'my-bucket',
-      region: 'eu-central-1',
-      endpoint: '',
-      'sts-role-arn': 'arn:aws:iam::1:role/x',
-      'path-style-access': true,
-      'sts-enabled': true,
-      'storage-layout': null,
-    } as never);
-    expect(rows.map((r) => [r.label, r.value])).toEqual([
-      ['Bucket', 'my-bucket'],
-      ['Region', 'eu-central-1'],
-      ['STS role ARN', 'arn:aws:iam::1:role/x'],
-      ['Path style access', 'Yes'],
-    ]);
+describe('save errors', () => {
+  it('joins every failed access check', () => {
+    const error = {
+      error: {
+        message: 'Storage validation failed [write]: denied',
+        stack: ['Also failed [read]: denied', 'detail'],
+      },
+    };
+    expect(storageValidationMessage(error)).toBe(
+      'Storage validation failed [write]: denied Also failed [read]: denied',
+    );
+    expect(storageValidationMessage({ error: { message: 'Forbidden' } })).toBe('');
   });
 
-  it('names keys readably', () => {
-    expect(humanizeKey('aws-kms-key-arn')).toBe('AWS KMS key ARN');
-    expect(humanizeKey('workspace-id')).toBe('Workspace ID');
+  it('recognises a request that got no answer', () => {
+    expect(isNetworkError(new TypeError('Failed to fetch'))).toBe(true);
+    expect(isNetworkError({ message: 'Load failed' })).toBe(true);
+    expect(isNetworkError({ error: { code: 403 } })).toBe(false);
   });
 });
