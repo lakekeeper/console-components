@@ -30,7 +30,9 @@
     {
       "matchPackageNames": ["@duckdb/duckdb-wasm"],
       "automerge": false,
-      "semanticCommitType": "chore"
+      "semanticCommitType": "chore",
+      "enabled": false,
+      "description": "Held at 1.33.1-dev64.0 (DuckDB 1.x): dev119+ is DuckDB 2.0, reverted in #406. Re-enable once azure_wasm 2.0.1 is available."
     }
   ]
 }
