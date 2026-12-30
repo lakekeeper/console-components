@@ -401,8 +401,10 @@
                     variant="tonal"
                     density="compact"
                     class="mb-4">
-                    The credential is never shown, so a save needs it entered again. The new profile
-                    must keep the same location — the region may only change if an endpoint is set.
+                    Settings such as token lifetimes, signing and layout save without the
+                    credential. Changing the connection or the credential needs the credential
+                    entered again: it is never shown. The location stays — the region may only
+                    change if an endpoint is set.
                   </v-alert>
 
                   <v-alert
@@ -412,6 +414,14 @@
                     density="compact"
                     class="mb-4">
                     {{ saveErrors.storage }}
+                  </v-alert>
+                  <v-alert
+                    v-if="isSettingsFlow && settingsSaveError"
+                    :type="settingsSaveError.conflict ? 'warning' : 'error'"
+                    variant="tonal"
+                    density="compact"
+                    class="mb-4">
+                    {{ settingsSaveError.text }}
                   </v-alert>
 
                   <!-- Read-only for whoever may not update storage: the forms are
@@ -619,7 +629,7 @@
                create flow. Credentials are never returned by the API, so an
                untouched settings form has none to verify with; the tooltip sits on
                a wrapper because a disabled button reports no hover. -->
-          <v-tooltip location="top" :disabled="storageFormComplete" :text="verifyBlockedHint">
+          <v-tooltip location="top" :disabled="canVerify" :text="verifyBlockedHint">
             <template #activator="{ props: tip }">
               <span v-bind="tip">
                 <v-btn
@@ -628,7 +638,7 @@
                   color="secondary"
                   prepend-icon="mdi-shield-search"
                   :loading="validationLoading"
-                  :disabled="validationLoading || !storageFormComplete"
+                  :disabled="validationLoading || !canVerify"
                   @click="runVerify">
                   Verify
                 </v-btn>
@@ -650,9 +660,9 @@
                   :variant="canUpdateStorage ? 'flat' : 'outlined'"
                   prepend-icon="mdi-content-save-outline"
                   :disabled="!canUpdateStorage"
-                  :loading="updating"
+                  :loading="updating || settingsSaving"
                   @click="submitStorage">
-                  Save storage
+                  {{ storageRoute === 'settings' ? 'Save storage settings' : 'Save storage' }}
                 </v-btn>
               </span>
             </template>
@@ -708,10 +718,21 @@ import {
   TabularDeleteProfile,
   ValidateWarehouseResponse,
 } from '../gen/management/types.gen';
-import { Intent, ObjectType } from '../common/enums';
+import { Intent, ObjectType, Type } from '../common/enums';
 import { WarehousObject } from '@/common/interfaces';
 import { useOfferedStorageProviders, useStorageProviders } from '@/composables/useStorageProviders';
 import { CREDENTIAL_MISSING, NO_CREDENTIAL, storageSaveRoute } from '@/common/storageSave';
+import {
+  isNetworkError,
+  SETTINGS_UNREACHABLE,
+  settingsPatch,
+  settingsProblem,
+  storageValidationMessage,
+  type SettingsStorageType,
+  type StorageChange,
+} from '@/common/storageSettings';
+import { getErrorCode } from '@/common/errorUtils';
+import { tagRefusal } from '@/composables/useTagRights';
 import { useUserStore } from '../stores/user';
 import { useMenuBoundary } from '@/composables/useMenuBoundary';
 import { useWarehousePermissions } from '@/composables/useCatalogPermissions';
@@ -776,6 +797,9 @@ const emit = defineEmits<{
   (e: 'cancel'): void;
   (e: 'close'): void;
   (e: 'renameWarehouse', name: string): void;
+  // Settings were saved without the credential, or the save found the warehouse
+  // changed meanwhile: either way the parent reads it again.
+  (e: 'storageSettingsChanged'): void;
   (e: 'updateCredentials', credentials: StorageCredential | null): void;
   (
     e: 'updateProfile',
@@ -1283,12 +1307,47 @@ const catalogSettingsDirty = computed(
 const canSaveSettings = computed(
   () => catalogSettingsDirty.value && warehouseName.value.trim().length > 0 && !nameTaken.value,
 );
-// Either route sends a credential, and the API never returns the stored one, so
-// a save needs a whole form — the same gate Verify uses.
+// Settings alone save without the credential. A changed connection or credential
+// sends the whole profile with the credential, which the API never returns, so
+// that save needs a whole form — the same gate Verify uses.
+const storageRoute = computed<'settings' | 'credential' | 'profile' | null>(() => {
+  const form = storageFormRef.value;
+  if (!storageFormDirty.value || !form) return null;
+  // A form that does not report is taken to have changed everything.
+  if (!form.change) return storageProfileChanged.value ? 'profile' : 'credential';
+  const settingsEdited = Object.keys(form.change.settings).length > 0;
+  if (!form.change.connectionChanged && !form.credentialChanged)
+    return settingsEdited ? 'settings' : null;
+  // A credential update leaves the profile alone, so edited settings ride with
+  // the whole profile instead.
+  return form.change.connectionChanged || settingsEdited ? 'profile' : 'credential';
+});
+const settingsEditProblem = computed(() => {
+  const form = storageFormRef.value;
+  const type = props.warehouse?.['storage-profile']?.type;
+  if (storageRoute.value !== 'settings' || !form?.change || !type) return '';
+  return settingsProblem(type, form.change.settings);
+});
+// Changing the connection or the credential also needs the credential right.
+const credentialRightMissing = computed(
+  () =>
+    isSettingsFlow.value &&
+    (storageRoute.value === 'profile' || storageRoute.value === 'credential') &&
+    deniedChange(warehousePerms.canUpdateStorageCredential.value),
+);
 const canUpdateStorage = computed(
-  () => storageFormDirty.value && storageFormComplete.value && !updating.value,
+  () =>
+    storageRoute.value !== null &&
+    storageFormComplete.value &&
+    !settingsEditProblem.value &&
+    !credentialRightMissing.value &&
+    !updating.value &&
+    !settingsSaving.value,
 );
 const saveStorageBlockedHint = computed(() => {
+  if (settingsEditProblem.value) return settingsEditProblem.value;
+  if (credentialRightMissing.value)
+    return 'Changing the connection or the credential also needs the right to update the storage credential. Settings alone save without it.';
   if (!storageFormDirty.value || storageFormComplete.value) return '';
   const missing = storageFormMissing.value;
   if (missing && missing !== CREDENTIAL_MISSING) return `Fill in ${missing} to save.`;
@@ -1351,6 +1410,9 @@ const storageFormRef = ref<{
   isComplete?: boolean;
   missingInput?: string;
   profileChanged?: boolean;
+  change?: StorageChange;
+  credentialChanged?: boolean;
+  credentialKept?: boolean;
 } | null>(null);
 
 // The provider catalogue and the deployment's order/hidden hints are shared with
@@ -1502,6 +1564,11 @@ const storageFormMissing = computed<string>(() => storageFormRef.value?.missingI
 // A form that does not report is taken to have changed its profile, the route
 // that sends everything.
 const storageProfileChanged = computed(() => storageFormRef.value?.profileChanged ?? true);
+// Verifying checks the configuration with the credential in the form, so a kept
+// (unseen) credential leaves nothing to verify with.
+const canVerify = computed(
+  () => storageFormComplete.value && !storageFormRef.value?.credentialKept,
+);
 
 const verifyBlockedHint =
   'Fill in the storage provider form — including its credentials — to verify this configuration. Test access, in Settings, checks the credentials the warehouse already has.';
@@ -1656,6 +1723,7 @@ function cancelDialog() {
 // mutates the seed, so remounting it is enough to restore the loaded values.
 function resetProviderPane() {
   storageFormDirty.value = false;
+  settingsSaveError.value = null;
   validationReport.value = null;
   validationError.value = null;
   importKey.value++;
@@ -1685,9 +1753,67 @@ function handleReset() {
 }
 
 // --- Settings flow: one action per pane, each its own request ----------------
+const settingsSaving = ref(false);
+const settingsSaveError = ref<{ text: string; conflict: boolean } | null>(null);
+
+// Settings go straight to the server, which tests storage access with the stored
+// credential before it saves. Errors stay in the pane, beside the form.
+async function saveStorageSettings() {
+  const form = storageFormRef.value;
+  const warehouse = props.warehouse;
+  const warehouseId = warehouse?.['warehouse-id'] || warehouse?.id;
+  const type = warehouse?.['storage-profile']?.type;
+  if (!form?.change || !warehouseId || !type) return;
+  const edits = form.change.settings;
+  settingsSaving.value = true;
+  settingsSaveError.value = null;
+  try {
+    const updated = await functions.updateStorageSettings(
+      warehouseId,
+      settingsPatch(type as SettingsStorageType, edits),
+      false,
+    );
+    const count = Object.keys(edits).length;
+    visual.setSnackbarMsg({
+      function: 'updateStorageSettings',
+      text: count === 1 ? 'Storage setting saved' : `${count} storage settings saved`,
+      ttl: 3000,
+      ts: Date.now(),
+      type: Type.SUCCESS,
+    });
+    emit('storageSettingsChanged');
+    // Show what is now stored, then close, as the other storage saves do.
+    seedStorageFromWarehouse(updated ?? warehouse);
+    resetProviderPane();
+    cancelDialog();
+  } catch (error) {
+    if (getErrorCode(error) === 409) {
+      // The parent reads the warehouse again; the edits stay for another save.
+      emit('storageSettingsChanged');
+      settingsSaveError.value = {
+        conflict: true,
+        text: 'The warehouse changed while you were editing. It has been read again and your changes are kept: save again to apply them.',
+      };
+      return;
+    }
+    const text =
+      storageValidationMessage(error) ||
+      (isNetworkError(error) ? SETTINGS_UNREACHABLE : '') ||
+      tagRefusal(error, 'change the storage settings');
+    settingsSaveError.value = { conflict: false, text };
+  } finally {
+    settingsSaving.value = false;
+  }
+}
+
 function submitStorage() {
+  if (!canUpdateStorage.value) return;
+  if (storageRoute.value === 'settings') {
+    saveStorageSettings();
+    return;
+  }
   const data = currentStorageData();
-  if (!data || !canUpdateStorage.value) return;
+  if (!data) return;
   const save = storageSaveRoute(
     data as {
       'storage-profile': StorageProfile;

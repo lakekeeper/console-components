@@ -60,6 +60,9 @@
       {{ readonlyCredentialNote }}
     </div>
     <template v-else>
+      <div v-if="credentialKept" class="text-body-2 text-medium-emphasis mb-3">
+        {{ KEPT_CREDENTIAL_NOTE }}
+      </div>
       <v-btn-toggle
         v-if="authModes.length > 1"
         v-model="authMode"
@@ -83,8 +86,8 @@
               placeholder="12345678-1234-1234-1234-123456789abc"
               hint="Application (client) ID from Entra ID"
               persistent-hint
-              :error="!readonly && !credential['client-id']"
-              :rules="readonly ? [] : [rules.required]"></v-text-field>
+              :error="!credentialLax && !credential['client-id']"
+              :rules="credentialLax ? [] : [rules.required]"></v-text-field>
           </v-col>
           <v-col cols="12" md="6">
             <v-text-field
@@ -95,8 +98,8 @@
               :append-inner-icon="showSecret ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
               hint="Stored encrypted; never returned by the API"
               persistent-hint
-              :error="!readonly && !credential['client-secret']"
-              :rules="readonly ? [] : [rules.required]"
+              :error="!credentialLax && !credential['client-secret']"
+              :rules="credentialLax ? [] : [rules.required]"
               @click:append-inner="showSecret = !showSecret"></v-text-field>
           </v-col>
         </v-row>
@@ -107,8 +110,8 @@
           placeholder="87654321-4321-4321-4321-abc987654321"
           hint="Directory (tenant) ID from Entra ID"
           persistent-hint
-          :error="!readonly && !credential['tenant-id']"
-          :rules="readonly ? [] : [rules.required]"></v-text-field>
+          :error="!credentialLax && !credential['tenant-id']"
+          :rules="credentialLax ? [] : [rules.required]"></v-text-field>
       </template>
 
       <template v-else-if="authMode === 'shared-access-key'">
@@ -120,8 +123,8 @@
           :append-inner-icon="showSecret ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
           hint="Storage account access key from the Azure portal"
           persistent-hint
-          :error="!readonly && !credential.key"
-          :rules="readonly ? [] : [rules.required]"
+          :error="!credentialLax && !credential.key"
+          :rules="credentialLax ? [] : [rules.required]"
           @click:append-inner="showSecret = !showSecret"></v-text-field>
       </template>
 
@@ -241,6 +244,7 @@
 
 <script setup lang="ts">
 import { credentialNote } from '@/common/storageSave';
+import { anyFilled, KEPT_CREDENTIAL_NOTE, useStorageChange } from '@/composables/useStorageChange';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useVisualStore } from '@/stores/visual';
 
@@ -362,6 +366,7 @@ onMounted(() => {
 
   baseline = JSON.stringify(getData());
   profileBaseline.value = JSON.stringify(getData()['storage-profile']);
+  sealChange();
 });
 
 // Dirty is measured against what was seeded, not against "has been typed in", so
@@ -410,11 +415,29 @@ function getData() {
 // Every field the template marks with `*`, for the one auth mode actually on
 // screen. The dialog gates its Verify tab on this: verifying a configuration
 // that is missing half of itself only ever reports what the form already shows.
+// What changed against the stored profile, read from the form's own fields.
+const {
+  seal: sealChange,
+  change,
+  credentialChanged,
+  credentialKept,
+} = useStorageChange({
+  raw: () => ({ ...profile, 'storage-layout': buildLayout() }),
+  credential,
+  credentialTyped: () => anyFilled(credential, ['client-id', 'client-secret', 'tenant-id', 'key']),
+  keepsCredential: () => !!props.lockLocation,
+});
+// No required marks on the credential while the stored one is kept.
+const credentialLax = computed(() => !!props.readonly || credentialKept.value);
+
 const isComplete = computed(() => {
   if (!profile['account-name'] || !profile.filesystem) return false;
   if (authMode.value === 'client-credentials')
-    return !!credential['client-id'] && !!credential['client-secret'] && !!credential['tenant-id'];
-  if (authMode.value === 'shared-access-key') return !!credential.key;
+    return (
+      credentialKept.value ||
+      (!!credential['client-id'] && !!credential['client-secret'] && !!credential['tenant-id'])
+    );
+  if (authMode.value === 'shared-access-key') return credentialKept.value || !!credential.key;
   // Managed identity: the server holds the credential, there is nothing to enter.
   return true;
 });
@@ -434,5 +457,5 @@ const readonlyCredentialNote = computed(() =>
   ),
 );
 
-defineExpose({ getData, isComplete, profileChanged });
+defineExpose({ getData, isComplete, profileChanged, change, credentialChanged, credentialKept });
 </script>

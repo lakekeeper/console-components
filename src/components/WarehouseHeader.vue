@@ -31,6 +31,7 @@
         :warehouse="warehouse"
         @close="processStatus = 'starting'"
         @rename-warehouse="renameWarehouse"
+        @storage-settings-changed="reloadAfterSave"
         @update-credentials="updateCredentials"
         @update-catalog-settings="updateCatalogSettings"
         @update-profile="updateProfile">

@@ -35,6 +35,7 @@
         @close="$emit('close')"
         @rename-warehouse="emitRename"
         @update-catalog-settings="updateCatalogSettings"
+        @storage-settings-changed="emit('storageSettingsChanged')"
         @update-credentials="updateStorageCredential"
         @update-profile="updateStorageProfile" />
 
@@ -79,6 +80,7 @@ interface CatalogSettingsUpdate {
 
 const emit = defineEmits<{
   (e: 'renameWarehouse', warehouse: string): void;
+  (e: 'storageSettingsChanged'): void;
   (e: 'updateCredentials', credentials: StorageCredential | null): void;
   (
     e: 'updateProfile',

@@ -36,6 +36,9 @@
       {{ readonlyCredentialNote }}
     </div>
     <template v-else>
+      <div v-if="credentialKept" class="text-body-2 text-medium-emphasis mb-3">
+        {{ KEPT_CREDENTIAL_NOTE }}
+      </div>
       <v-btn-toggle
         v-if="authModes.length > 1"
         v-model="authMode"
@@ -202,6 +205,7 @@
 
 <script setup lang="ts">
 import { credentialNote } from '@/common/storageSave';
+import { KEPT_CREDENTIAL_NOTE, useStorageChange } from '@/composables/useStorageChange';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useVisualStore } from '@/stores/visual';
 
@@ -380,6 +384,7 @@ onMounted(() => {
 
   baseline = JSON.stringify(getData());
   profileBaseline.value = JSON.stringify(getData()['storage-profile']);
+  sealChange();
 });
 
 // Dirty is measured against what was seeded, not against "has been typed in", so
@@ -409,11 +414,25 @@ function getData() {
 // Every field the template marks with `*`, for the one auth mode actually on
 // screen. The dialog gates its Verify tab on this: verifying a configuration
 // that is missing half of itself only ever reports what the form already shows.
+// What changed against the stored profile, read from the form's own fields.
+const {
+  seal: sealChange,
+  change,
+  credentialChanged,
+  credentialKept,
+} = useStorageChange({
+  raw: () => ({ ...profile, 'storage-layout': buildLayout() }),
+  credential,
+  credentialTyped: () => !!keyString.value,
+  keepsCredential: () => !!props.lockLocation,
+});
+
 const isComplete = computed(() => {
   if (!profile.bucket) return false;
   // The key has to parse, not merely be present — `keyValid` is what the field
   // itself reports.
-  if (authMode.value === 'service-account-key') return keyValid.value;
+  if (authMode.value === 'service-account-key')
+    return keyValid.value || (credentialKept.value && !keyString.value);
   return true;
 });
 
@@ -432,7 +451,7 @@ const readonlyCredentialNote = computed(() =>
   ),
 );
 
-defineExpose({ getData, isComplete, profileChanged });
+defineExpose({ getData, isComplete, profileChanged, change, credentialChanged, credentialKept });
 </script>
 
 <style scoped>

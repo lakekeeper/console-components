@@ -23,27 +23,13 @@ export type AddRoleMembersResponse = {
 };
 
 /**
- * Storage profile for a generic Azure Data Lake Storage Gen2 account.
- *
- * This profile speaks ADLS Gen2 against any storage account (including
- * Microsoft Fabric / `OneLake`, if you configure `account_name = "onelake"`,
- * `host = "dfs.fabric.microsoft.com"`, and a `key_prefix` like
- * `<lakehouse>/Files/<sub>`). Lakekeeper offers `OneLakeProfile` as a
- * convenience layer that knows how to compute those values from
- * workspace + lakehouse IDs and that supports `OneLake`'s private-link endpoint
- * pattern.
+ * The ADLS filesystem of a warehouse and how Lakekeeper connects to it.
  */
-export type AdlsProfile = {
+export type AdlsConnection = {
     /**
      * Name of the azure storage account.
      */
     'account-name': string;
-    /**
-     * Allow alternative protocols such as `wasbs://` in locations.
-     * This is disabled by default. We do not recommend to use this setting
-     * except for migration of old tables via the register endpoint.
-     */
-    'allow-alternative-protocols'?: boolean;
     /**
      * The authority host to use for authentication. Default: `https://login.microsoftonline.com`.
      */
@@ -60,14 +46,41 @@ export type AdlsProfile = {
      * Subpath in the filesystem to use.
      */
     'key-prefix'?: string | null;
+};
+
+/**
+ * Storage profile for a generic Azure Data Lake Storage Gen2 account.
+ *
+ * This profile speaks ADLS Gen2 against any storage account (including
+ * Microsoft Fabric / `OneLake`, if you configure `account_name = "onelake"`,
+ * `host = "dfs.fabric.microsoft.com"`, and a `key_prefix` like
+ * `<lakehouse>/Files/<sub>`). Lakekeeper offers `OneLakeProfile` as a
+ * convenience layer that knows how to compute those values from
+ * workspace + lakehouse IDs and that supports `OneLake`'s private-link endpoint
+ * pattern.
+ */
+export type AdlsProfile = AdlsConnection & AdlsStorageSettings;
+
+/**
+ * Settings of an ADLS warehouse that control how clients and Lakekeeper use the filesystem.
+ */
+export type AdlsStorageSettings = {
+    /**
+     * Allow alternative protocols such as `wasbs://` in locations.
+     * We do not recommend to use this setting
+     * except for migration of old tables via the register endpoint.
+     * A storage profile created or replaced without this field uses `false`.
+     */
+    'allow-alternative-protocols'?: boolean;
     /**
      * Enable SAS (Shared Access Signature) token generation for Azure Data Lake Storage.
      * When disabled, clients cannot use vended credentials for this storage profile.
-     * Defaults to true.
+     * A storage profile created or replaced without this field uses `true`.
      */
     'sas-enabled'?: boolean;
     /**
-     * The validity of the sas token in seconds. Default: 3600. Max: 7 days.
+     * The validity of the sas token in seconds. Max: 7 days.
+     * A storage profile created or replaced without this field uses 3600.
      */
     'sas-token-validity-seconds'?: number | null;
     'storage-layout'?: null | StorageLayout;
@@ -869,6 +882,20 @@ export type ErrorModel = {
 };
 
 /**
+ * The GCS bucket of a warehouse and how Lakekeeper connects to it.
+ */
+export type GcsConnection = {
+    /**
+     * Name of the GCS bucket
+     */
+    bucket: string;
+    /**
+     * Subpath in the bucket to use.
+     */
+    'key-prefix'?: string | null;
+};
+
+/**
  * GCS Credentials
  *
  * Currently only supports Service Account Key
@@ -920,23 +947,7 @@ export type GcsCredentialSystemIdentity = {
  */
 export type GcsCredentialType = 'service-account-key' | 'gcp-system-identity';
 
-export type GcsProfile = {
-    /**
-     * Name of the GCS bucket
-     */
-    bucket: string;
-    /**
-     * Subpath in the bucket to use.
-     */
-    'key-prefix'?: string | null;
-    'storage-layout'?: null | StorageLayout;
-    /**
-     * Enable STS (Security Token Service) downscoped token generation for GCS.
-     * When disabled, clients cannot use vended credentials for this storage profile.
-     * Defaults to true.
-     */
-    'sts-enabled'?: boolean;
-};
+export type GcsProfile = GcsConnection & GcsStorageSettings;
 
 export type GcsServiceKey = {
     auth_provider_x509_cert_url: string;
@@ -950,6 +961,19 @@ export type GcsServiceKey = {
     token_uri: string;
     type: string;
     universe_domain: string;
+};
+
+/**
+ * Settings of a GCS warehouse that control how clients and Lakekeeper use the bucket.
+ */
+export type GcsStorageSettings = {
+    'storage-layout'?: null | StorageLayout;
+    /**
+     * Enable STS (Security Token Service) downscoped token generation for GCS.
+     * When disabled, clients cannot use vended credentials for this storage profile.
+     * A storage profile created or replaced without this field uses `true`.
+     */
+    'sts-enabled'?: boolean;
 };
 
 export type GenericTableAction = 'drop' | 'undrop' | 'write_data' | 'read_data' | 'get_metadata' | 'rename' | 'move' | 'include_in_list' | 'get_tasks' | 'control_tasks' | 'set_protection' | 'read_assignments' | 'grant_pass_grants' | 'grant_manage_grants' | 'grant_manage_tags' | 'grant_describe' | 'grant_select' | 'grant_write' | 'grant_modify' | 'change_ownership';
@@ -3451,9 +3475,11 @@ export type LakekeeperWarehouseActionSetProtection = {
 };
 
 /**
- * Change or validate the warehouse's storage profile, or validate the storage the warehouse
- * currently runs with. Changing or validating a profile also requires
- * `update_storage_credential`, because a profile change replaces or clears the credential.
+ * Change the warehouse's storage profile, or validate the storage the warehouse uses. A
+ * change either sets settings of the profile and keeps the credential, or replaces the whole
+ * profile. Replacing the profile, or validating a replacement, also requires
+ * `update_storage_credential`, because replacing the profile replaces or clears the
+ * credential.
  */
 export type LakekeeperWarehouseActionUpdateStorage = {
     action: 'update_storage';
@@ -3896,14 +3922,9 @@ export type NamespaceIdentOrUuid = {
 export type NamespaceRelation = 'ownership' | 'pass_grants' | 'manage_grants' | 'describe' | 'select' | 'create' | 'write' | 'modify' | 'manage_tags';
 
 /**
- * Storage profile for a Microsoft Fabric / `OneLake` lakehouse.
- *
- * Convenience wrapper around the ADLS Gen2 surface that derives the
- * account name (`onelake`), container (workspace ID), key prefix
- * (`<lakehouse>/Files/<sub>`), and endpoint host from the supplied workspace
- * and lakehouse UUIDs and endpoint mode.
+ * The `OneLake` lakehouse of a warehouse and how Lakekeeper connects to it.
  */
-export type OneLakeProfile = {
+export type OneLakeConnection = {
     /**
      * The authority host to use for authentication.
      * Default: `https://login.microsoftonline.com`.
@@ -3923,15 +3944,6 @@ export type OneLakeProfile = {
      */
     'lakehouse-id': string;
     /**
-     * Enable SAS-token generation. Defaults to true.
-     */
-    'sas-enabled'?: boolean;
-    /**
-     * SAS-token validity in seconds. Default: 3600. Max: 3600 (`OneLake` cap).
-     */
-    'sas-token-validity-seconds'?: number | null;
-    'storage-layout'?: null | StorageLayout;
-    /**
      * Top-level managed folder. Defaults to `Files`.
      */
     'top-level-folder'?: TopLevelFolder;
@@ -3939,6 +3951,33 @@ export type OneLakeProfile = {
      * UUID of the Fabric workspace this warehouse lives in.
      */
     'workspace-id': string;
+};
+
+/**
+ * Storage profile for a Microsoft Fabric / `OneLake` lakehouse.
+ *
+ * Convenience wrapper around the ADLS Gen2 surface that derives the
+ * account name (`onelake`), container (workspace ID), key prefix
+ * (`<lakehouse>/Files/<sub>`), and endpoint host from the supplied workspace
+ * and lakehouse UUIDs and endpoint mode.
+ */
+export type OneLakeProfile = OneLakeConnection & OneLakeStorageSettings;
+
+/**
+ * Settings of a `OneLake` warehouse that control how clients and Lakekeeper use the lakehouse.
+ */
+export type OneLakeStorageSettings = {
+    /**
+     * Enable SAS-token generation.
+     * A storage profile created or replaced without this field uses `true`.
+     */
+    'sas-enabled'?: boolean;
+    /**
+     * SAS-token validity in seconds. Max: 3600 (`OneLake` cap).
+     * A storage profile created or replaced without this field uses 3600.
+     */
+    'sas-token-validity-seconds'?: number | null;
+    'storage-layout'?: null | StorageLayout;
 };
 
 export type OpenFgaGenericTableAction = 'read_assignments' | 'grant_pass_grants' | 'grant_manage_grants' | 'grant_manage_tags' | 'grant_describe' | 'grant_select' | 'grant_write' | 'grant_modify' | 'change_ownership';
@@ -4494,6 +4533,67 @@ export type S3CloudflareR2Credential = {
     token: string;
 };
 
+/**
+ * The S3 bucket of a warehouse and how Lakekeeper connects to it.
+ */
+export type S3Connection = {
+    /**
+     * Optional ARN to assume when accessing the bucket from Lakekeeper.
+     */
+    'assume-role-arn'?: string | null;
+    /**
+     * ARN of the KMS key used to encrypt the S3 bucket, if any.
+     */
+    'aws-kms-key-arn'?: string | null;
+    /**
+     * Name of the S3 bucket
+     */
+    bucket: string;
+    /**
+     * Optional endpoint to use for S3 requests, if not provided
+     * the region will be used to determine the endpoint.
+     * If both region and endpoint are provided, the endpoint will be used.
+     * Example: `http://s3-de.my-domain.com:9000`
+     */
+    endpoint?: string | null;
+    /**
+     * S3 flavor to use.
+     * Defaults to AWS
+     */
+    flavor?: S3Flavor;
+    /**
+     * Subpath in the bucket to use.
+     */
+    'key-prefix'?: string | null;
+    /**
+     * Legacy MD5 behavior for S3 operations requiring checksums.
+     * When enabled, Lakekeeper will use the legacy MD5 checksum for operations like `DeleteObjects`.
+     */
+    'legacy-md5-behavior'?: boolean | null;
+    /**
+     * Path style access for S3 requests.
+     * If the underlying S3 supports both, we recommend to not set `path_style_access`.
+     */
+    'path-style-access'?: boolean | null;
+    /**
+     * Region to use for S3 requests.
+     */
+    region: string;
+    /**
+     * Optional endpoint to use for STS requests.
+     * Use this when the STS endpoint differs from the S3 endpoint,
+     * which is common with S3-compatible storage systems.
+     * If not provided, the S3 `endpoint` is used for STS requests as well.
+     */
+    'sts-endpoint'?: string | null;
+    /**
+     * Optional session tags for STS assume role operations.
+     */
+    'sts-session-tags'?: {
+        [key: string]: string;
+    };
+};
+
 export type S3Credential = ({
     'credential-type': 'access-key';
 } & S3CredentialAccessKey) | ({
@@ -4541,87 +4641,7 @@ export type S3CredentialType = 'access-key' | 'aws-system-identity' | 'cloudflar
 
 export type S3Flavor = 'aws' | 's3-compat';
 
-export type S3Profile = {
-    /**
-     * Allow `s3a://` and `s3n://` in locations.
-     * This is disabled by default. We do not recommend to use this setting
-     * except for migration of old hadoop-based tables via the register endpoint.
-     * Tables with `s3a` paths are not accessible outside the Java ecosystem.
-     */
-    'allow-alternative-protocols'?: boolean | null;
-    /**
-     * Let clients that can write to a table also read and set the tags of its objects, with
-     * vended credentials and with remote signing. Iceberg needs this for `s3.write.tags.*`
-     * and `s3.delete.tags.*`. The identities that Lakekeeper uses for the bucket must allow
-     * tagging too. Cloudflare R2 does not support object tags. Defaults to false.
-     */
-    'allow-object-tagging'?: boolean | null;
-    /**
-     * Optional ARN to assume when accessing the bucket from Lakekeeper.
-     */
-    'assume-role-arn'?: string | null;
-    /**
-     * ARN of the KMS key used to encrypt the S3 bucket, if any.
-     */
-    'aws-kms-key-arn'?: string | null;
-    /**
-     * Name of the S3 bucket
-     */
-    bucket: string;
-    /**
-     * Optional endpoint to use for S3 requests, if not provided
-     * the region will be used to determine the endpoint.
-     * If both region and endpoint are provided, the endpoint will be used.
-     * Example: `http://s3-de.my-domain.com:9000`
-     */
-    endpoint?: string | null;
-    /**
-     * S3 flavor to use.
-     * Defaults to AWS
-     */
-    flavor?: S3Flavor;
-    /**
-     * Subpath in the bucket to use.
-     */
-    'key-prefix'?: string | null;
-    /**
-     * Legacy MD5 behavior for S3 operations requiring checksums.
-     * When enabled, Lakekeeper will use the legacy MD5 checksum for operations like `DeleteObjects`.
-     */
-    'legacy-md5-behavior'?: boolean | null;
-    /**
-     * Path style access for S3 requests.
-     * If the underlying S3 supports both, we recommend to not set `path_style_access`.
-     */
-    'path-style-access'?: boolean | null;
-    /**
-     * Controls whether the `s3.delete-enabled=false` flag is sent to clients.
-     *
-     * In all Iceberg 1.x versions, when Spark executes `DROP TABLE xxx PURGE`, it directly
-     * deletes files from S3, bypassing the catalog's soft-deletion mechanism.
-     * Other query engines properly delegate this operation to the catalog.
-     * This Spark behavior is expected to change in Iceberg 2.0.
-     *
-     * Setting this to `true` pushes the `s3.delete-enabled=false` flag to clients,
-     * which discourages Spark from directly deleting files during `DROP TABLE xxx PURGE` operations.
-     * Note that clients may override this setting, and it affects other Spark operations
-     * that require file deletion, such as removing snapshots.
-     *
-     * For more details, refer to Lakekeeper's
-     * [Soft-Deletion documentation](https://docs.lakekeeper.io/docs/nightly/concepts/#soft-deletion).
-     * This flag has no effect if Soft-Deletion is disabled for the warehouse.
-     */
-    'push-s3-delete-disabled'?: boolean;
-    /**
-     * Region to use for S3 requests.
-     */
-    region: string;
-    /**
-     * Enable remote signing for S3 requests.
-     * When disabled, clients cannot use remote signing even if STS is disabled.
-     * Defaults to true.
-     */
-    'remote-signing-enabled'?: boolean;
+export type S3Profile = S3Connection & S3StorageSettings & {
     /**
      * S3 URL style detection mode for remote signing: how Lakekeeper reads the bucket from the
      * URL of a request to sign. One of `auto`, `path` or `virtual_host`. Default: `auto`.
@@ -4640,36 +4660,77 @@ export type S3Profile = {
      * - <https://s3.us-east-1.amazonaws.com/bucket/file>
      */
     'remote-signing-url-style'?: S3UrlStyleDetectionMode;
-    'storage-layout'?: null | StorageLayout;
-    'sts-enabled': boolean;
-    /**
-     * Optional endpoint to use for STS requests.
-     * Use this when the STS endpoint differs from the S3 endpoint,
-     * which is common with S3-compatible storage systems.
-     * If not provided, the S3 `endpoint` is used for STS requests as well.
-     */
-    'sts-endpoint'?: string | null;
     /**
      * Optional role ARN to assume for sts vended-credentials.
      * If not provided, `assume_role_arn` is used.
      * Either `assume_role_arn` or `sts_role_arn` must be provided if `sts_enabled` is true.
      */
     'sts-role-arn'?: string | null;
+};
+
+/**
+ * Settings of an S3 warehouse that control how Lakekeeper and clients use the bucket.
+ */
+export type S3StorageSettings = {
+    /**
+     * Allow `s3a://` and `s3n://` in locations.
+     * We do not recommend to use this setting except for migration of old hadoop-based
+     * tables via the register endpoint.
+     * Tables with `s3a` paths are not accessible outside the Java ecosystem.
+     * A storage profile created without this field uses `false`. A replace without this
+     * field keeps the stored value.
+     */
+    'allow-alternative-protocols'?: boolean | null;
+    /**
+     * Let clients that can write to a table also read and set the tags of its objects, with
+     * vended credentials and with remote signing. Iceberg needs this for `s3.write.tags.*`
+     * and `s3.delete.tags.*`. The identities that Lakekeeper uses for the bucket must allow
+     * tagging too. Cloudflare R2 does not support object tags.
+     * A storage profile created or replaced without this field uses `false`.
+     */
+    'allow-object-tagging'?: boolean | null;
+    /**
+     * Controls whether the `s3.delete-enabled=false` flag is sent to clients.
+     *
+     * In all Iceberg 1.x versions, when Spark executes `DROP TABLE xxx PURGE`, it directly
+     * deletes files from S3, bypassing the catalog's soft-deletion mechanism.
+     * Other query engines properly delegate this operation to the catalog.
+     * This Spark behavior is expected to change in Iceberg 2.0.
+     *
+     * Setting this to `true` pushes the `s3.delete-enabled=false` flag to clients,
+     * which discourages Spark from directly deleting files during `DROP TABLE xxx PURGE` operations.
+     * Note that clients may override this setting, and it affects other Spark operations
+     * that require file deletion, such as removing snapshots.
+     *
+     * For more details, refer to Lakekeeper's
+     * [Soft-Deletion documentation](https://docs.lakekeeper.io/docs/nightly/concepts/#soft-deletion).
+     * This flag has no effect if Soft-Deletion is disabled for the warehouse.
+     * A storage profile created or replaced without this field uses `true`.
+     */
+    'push-s3-delete-disabled'?: boolean;
+    /**
+     * Enable remote signing for S3 requests.
+     * When disabled, clients cannot use remote signing even if STS is disabled.
+     * A storage profile created or replaced without this field uses `true`.
+     */
+    'remote-signing-enabled'?: boolean;
+    'storage-layout'?: null | StorageLayout;
+    /**
+     * Vend temporary credentials to clients.
+     * A storage profile created or replaced without this field uses `false`.
+     */
+    'sts-enabled'?: boolean;
     /**
      * Add `"Principal": "*"` to every statement of the STS session policy.
      * Some S3-compatible STS implementations, such as Yandex Object Storage, reject
      * session policies without a principal, while AWS and MinIO reject policies that
-     * have one. Defaults to false.
+     * have one.
+     * A storage profile created or replaced without this field uses `false`.
      */
     'sts-session-policy-principal'?: boolean | null;
     /**
-     * Optional session tags for STS assume role operations.
-     */
-    'sts-session-tags'?: {
-        [key: string]: string;
-    };
-    /**
-     * The validity of the sts tokens in seconds. Default is 3600
+     * The validity of the sts tokens in seconds.
+     * A storage profile created or replaced without this field uses 3600.
      */
     'sts-token-validity-seconds'?: number;
 };
@@ -5001,6 +5062,49 @@ export type StackitAccessKeyCredential = {
 };
 
 /**
+ * The STACKIT bucket of a warehouse and how Lakekeeper connects to it.
+ */
+export type StackitConnection = {
+    /**
+     * Name of the STACKIT bucket.
+     *
+     * Must not contain `.`: STACKIT addresses buckets as a subdomain of the
+     * endpoint, and its wildcard certificate covers only a single label.
+     */
+    bucket: string;
+    /**
+     * Endpoint override. Normally omitted — the endpoint is derived from
+     * `region` and `storage-service`. Takes precedence over `storage-service`
+     * when set.
+     *
+     * Set this only for a STACKIT endpoint outside the public naming scheme,
+     * which STACKIT hands out per customer. Such an endpoint is a distinct
+     * storage tenant, not another route to the same bucket, so the resolved
+     * endpoint is immutable once the warehouse exists. An update may switch
+     * between `endpoint` and `storage-service` if both resolve to the same
+     * endpoint.
+     */
+    endpoint?: string | null;
+    /**
+     * Subpath within the bucket to use.
+     */
+    'key-prefix'?: string | null;
+    /**
+     * STACKIT region, e.g. `eu01`.
+     */
+    region: string;
+    /**
+     * STACKIT storage service that holds the bucket. Defaults to
+     * `object-storage`. Ignored when `endpoint` is set.
+     *
+     * Each service is a distinct storage tenant, so the resolved endpoint is
+     * immutable once the warehouse exists. An update may switch between
+     * `storage-service` and `endpoint` if both resolve to the same endpoint.
+     */
+    'storage-service'?: StackitStorageService;
+};
+
+/**
  * Credentials for STACKIT Object Storage.
  *
  * Its own enum rather than a reuse of `S3Credential`, so STACKIT can gain
@@ -5023,14 +5127,7 @@ export type StackitCredentialType = 'stackit-access-key';
 /**
  * Storage profile for STACKIT Object Storage.
  */
-export type StackitProfile = {
-    /**
-     * Name of the STACKIT bucket.
-     *
-     * Must not contain `.`: STACKIT addresses buckets as a subdomain of the
-     * endpoint, and its wildcard certificate covers only a single label.
-     */
-    bucket: string;
+export type StackitProfile = StackitConnection & StackitStorageSettings & {
     /**
      * URN of the STACKIT credentials group to assume when vending credentials,
      * e.g. `urn:sgws:identity::12345678901234567890:group/credentials-group-a1b2c3`.
@@ -5040,59 +5137,6 @@ export type StackitProfile = {
      * whenever it is present.
      */
     'credentials-group-urn'?: string | null;
-    /**
-     * Endpoint override. Normally omitted — the endpoint is derived from
-     * `region` and `storage-service`. Takes precedence over `storage-service`
-     * when set.
-     *
-     * Set this only for a STACKIT endpoint outside the public naming scheme,
-     * which STACKIT hands out per customer. Such an endpoint is a distinct
-     * storage tenant, not another route to the same bucket, so the resolved
-     * endpoint is immutable once the warehouse exists. An update may switch
-     * between `endpoint` and `storage-service` if both resolve to the same
-     * endpoint.
-     */
-    endpoint?: string | null;
-    /**
-     * Subpath within the bucket to use.
-     */
-    'key-prefix'?: string | null;
-    /**
-     * Push `s3.delete-enabled=false` to clients, discouraging Spark from
-     * deleting files directly and bypassing soft-deletion. Defaults to true.
-     */
-    'push-s3-delete-disabled'?: boolean;
-    /**
-     * STACKIT region, e.g. `eu01`.
-     */
-    region: string;
-    /**
-     * Allow clients to have Lakekeeper sign their S3 requests. Defaults to
-     * enabled, and is the only client path when `sts-enabled` is false.
-     */
-    'remote-signing-enabled'?: boolean;
-    'storage-layout'?: null | StorageLayout;
-    /**
-     * STACKIT storage service that holds the bucket. Defaults to
-     * `object-storage`. Ignored when `endpoint` is set.
-     *
-     * Each service is a distinct storage tenant, so the resolved endpoint is
-     * immutable once the warehouse exists. An update may switch between
-     * `storage-service` and `endpoint` if both resolve to the same endpoint.
-     */
-    'storage-service'?: StackitStorageService;
-    /**
-     * Vend temporary downscoped credentials via STS. Defaults to enabled.
-     *
-     * Requires `credentials-group-urn`, and a trust policy on that group
-     * allowing `sts:AssumeRole`. Disable it to fall back to remote signing on
-     * STACKIT storage without STS.
-     */
-    'sts-enabled'?: boolean;
-    /**
-     * Validity of vended credentials in seconds. Defaults to 3600.
-     */
-    'sts-token-validity-seconds'?: number;
 };
 
 /**
@@ -5103,6 +5147,76 @@ export type StackitProfile = {
  * `dataplatform.storage.<region>.onstackit.cloud`. Available in `eu01` only.
  */
 export type StackitStorageService = 'object-storage' | 'data-platform';
+
+/**
+ * How Lakekeeper vends credentials and lays out the data of a STACKIT warehouse.
+ * None of these settings changes which storage the warehouse uses.
+ */
+export type StackitStorageSettings = {
+    /**
+     * Push `s3.delete-enabled=false` to clients, discouraging Spark from
+     * deleting files directly and bypassing soft-deletion.
+     * A storage profile created or replaced without this field uses `true`.
+     */
+    'push-s3-delete-disabled'?: boolean;
+    /**
+     * Allow clients to have Lakekeeper sign their S3 requests. It is the only
+     * client path when `sts-enabled` is false.
+     * A storage profile created or replaced without this field uses `true`.
+     */
+    'remote-signing-enabled'?: boolean;
+    'storage-layout'?: null | StorageLayout;
+    /**
+     * Vend temporary downscoped credentials via STS.
+     *
+     * Requires `credentials-group-urn`, and a trust policy on that group
+     * allowing `sts:AssumeRole`. Disable it to fall back to remote signing on
+     * STACKIT storage without STS.
+     * A storage profile created or replaced without this field uses `true`.
+     */
+    'sts-enabled'?: boolean;
+    /**
+     * Validity of vended credentials in seconds.
+     * A storage profile created or replaced without this field uses 3600.
+     */
+    'sts-token-validity-seconds'?: number;
+};
+
+/**
+ * The fields of a storage profile that say where the data of a warehouse lives and how
+ * Lakekeeper reaches it, without the storage settings.
+ */
+export type StorageConnection = ({
+    type: 'adls';
+} & StorageConnectionAdls) | ({
+    type: 'onelake';
+} & StorageConnectionOneLake) | ({
+    type: 's3';
+} & StorageConnectionS3) | ({
+    type: 'stackit';
+} & StorageConnectionStackit) | ({
+    type: 'gcs';
+} & StorageConnectionGcs);
+
+export type StorageConnectionAdls = AdlsConnection & {
+    type: 'adls';
+};
+
+export type StorageConnectionGcs = GcsConnection & {
+    type: 'gcs';
+};
+
+export type StorageConnectionOneLake = OneLakeConnection & {
+    type: 'onelake';
+};
+
+export type StorageConnectionS3 = S3Connection & {
+    type: 's3';
+};
+
+export type StorageConnectionStackit = StackitConnection & {
+    type: 'stackit';
+};
 
 /**
  * Storage secret for a warehouse.
@@ -5367,6 +5481,43 @@ export type StorageProfileS3 = S3Profile & {
  * set and STACKIT's own endpoint derivation and credentials-group STS.
  */
 export type StorageProfileStackit = StackitProfile & {
+    type: 'stackit';
+};
+
+/**
+ * The storage settings of a warehouse, by storage type. They control how Lakekeeper and
+ * clients use the storage, for example whether Lakekeeper vends credentials. They do not
+ * change the storage location of the warehouse or how Lakekeeper reaches it.
+ */
+export type StorageSettings = ({
+    type: 'adls';
+} & StorageSettingsAdls) | ({
+    type: 'onelake';
+} & StorageSettingsOneLake) | ({
+    type: 's3';
+} & StorageSettingsS3) | ({
+    type: 'stackit';
+} & StorageSettingsStackit) | ({
+    type: 'gcs';
+} & StorageSettingsGcs);
+
+export type StorageSettingsAdls = AdlsStorageSettings & {
+    type: 'adls';
+};
+
+export type StorageSettingsGcs = GcsStorageSettings & {
+    type: 'gcs';
+};
+
+export type StorageSettingsOneLake = OneLakeStorageSettings & {
+    type: 'onelake';
+};
+
+export type StorageSettingsS3 = S3StorageSettings & {
+    type: 's3';
+};
+
+export type StorageSettingsStackit = StackitStorageSettings & {
     type: 'stackit';
 };
 
@@ -11382,6 +11533,30 @@ export type UpdateStorageCredentialResponses = {
 };
 
 export type UpdateStorageCredentialResponse = UpdateStorageCredentialResponses[keyof UpdateStorageCredentialResponses];
+
+export type UpdateStorageSettingsData = {
+    body: StorageSettings;
+    path: {
+        warehouse_id: string;
+    };
+    query?: never;
+    url: '/management/v1/warehouse/{warehouse_id}/storage/settings';
+};
+
+export type UpdateStorageSettingsErrors = {
+    '4XX': IcebergErrorResponse;
+};
+
+export type UpdateStorageSettingsError = UpdateStorageSettingsErrors[keyof UpdateStorageSettingsErrors];
+
+export type UpdateStorageSettingsResponses = {
+    /**
+     * Storage settings updated successfully
+     */
+    200: GetWarehouseResponse;
+};
+
+export type UpdateStorageSettingsResponse = UpdateStorageSettingsResponses[keyof UpdateStorageSettingsResponses];
 
 export type ValidateStorageAccessData = {
     body?: never;
