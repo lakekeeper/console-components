@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { reactive } from 'vue';
-import { anyFilled, rebaseProfile, useStorageChange } from './useStorageChange';
+import {
+  anyFilled,
+  freshCredentialMode,
+  rebaseProfile,
+  useStorageChange,
+} from './useStorageChange';
 
 function setup(keeps = true) {
   const profile = reactive<Record<string, any>>({
@@ -87,5 +92,29 @@ describe('useStorageChange', () => {
       rebase: s.rebase,
     });
     expect(s.credentialChanged.value).toBe(true);
+  });
+
+  it('adopts a stored mode changed on the server only when the credential is untouched', () => {
+    const s = setup();
+    expect(s.adoptMode('aws-system-identity')).toBe(true);
+    expect(s.credential['credential-type']).toBe('aws-system-identity');
+    expect(s.credentialChanged.value).toBe(false);
+
+    const typed = setup();
+    typed.credential['access-key-id'] = 'AKIA';
+    expect(typed.adoptMode('aws-system-identity')).toBe(false);
+    expect(typed.credential['credential-type']).toBe('access-key');
+  });
+
+  it('maps the stored credential type to a mode the form offers', () => {
+    expect(freshCredentialMode(undefined, ['access-key'])).toBeUndefined();
+    expect(freshCredentialMode(null, ['access-key', 'none'])).toBe('none');
+    expect(freshCredentialMode(null, ['client-credentials'])).toBeUndefined();
+    expect(freshCredentialMode({ 'credential-type': 'access-key' }, ['access-key'])).toBe(
+      'access-key',
+    );
+    expect(
+      freshCredentialMode({ 'credential-type': 'cloudflare-r2' }, ['access-key']),
+    ).toBeUndefined();
   });
 });
