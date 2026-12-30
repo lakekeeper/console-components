@@ -250,10 +250,12 @@ export function createAuth(config: AuthConfig) {
         : undefined;
 
       await userManager.signoutRedirect(signoutArgs);
-      accessToken.value = '';
-      isAuthenticated.value = false;
     } catch (error) {
       console.error('OIDC sign-out failed', error);
+      throw error;
+    } finally {
+      accessToken.value = '';
+      isAuthenticated.value = false;
     }
   };
 
