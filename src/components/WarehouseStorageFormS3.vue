@@ -471,6 +471,7 @@ import { S3_REGIONS } from '@/common/storageRegions';
 import {
   anyFilled,
   KEPT_CREDENTIAL_NOTE,
+  freshCredentialMode,
   rebaseProfile,
   useStorageChange,
 } from '@/composables/useStorageChange';
@@ -728,6 +729,7 @@ const {
   credentialKept,
   edits: changeEdits,
   rebase: rebaseChange,
+  adoptMode,
 } = useStorageChange({
   raw: () => ({ ...profile, 'storage-layout': buildLayout(), 'sts-session-tags': sessionTagMap() }),
   credential,
@@ -753,21 +755,36 @@ const readonlyCredentialNote = computed(() =>
 
 // The warehouse was read again while the reader is editing: show the fresh copy,
 // compare against it, and keep what the reader changed and typed.
-function rebase(fresh: Record<string, any>) {
+function rebase(
+  fresh: Record<string, any>,
+  storedCredential?: { 'credential-type'?: string } | null,
+) {
+  const adopted = adoptMode(
+    freshCredentialMode(
+      storedCredential,
+      authModes.value.map((m) => m.value),
+    ),
+  );
+  // The rows as typed: the API map drops a row without a key or value, and a
+  // half-filled row is still the reader's.
+  const rows = sessionTags.map((t) => ({ ...t }));
+  const edits = changeEdits();
   rebaseProfile({
     profile,
     defaults: PROFILE_DEFAULTS,
     fresh,
-    edits: changeEdits(),
+    edits,
     restore: { 'storage-layout': setLayout, 'sts-session-tags': setSessionTags },
     rebase: () => {
       const data = JSON.parse(dirtySnapshot());
-      data['storage-credential'] = JSON.parse(baseline)['storage-credential'];
+      if (!adopted) data['storage-credential'] = JSON.parse(baseline)['storage-credential'];
       baseline = JSON.stringify(data);
       profileBaseline.value = JSON.stringify(data['storage-profile']);
       rebaseChange();
     },
   });
+  if ('sts-session-tags' in edits) sessionTags.splice(0, sessionTags.length, ...rows);
+  else sessionTags.push(...rows.filter((t) => !(t.key.trim() && t.value.trim())));
 }
 
 defineExpose({

@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue';
+import { NO_CREDENTIAL } from '@/common/storageSave';
 import { NO_STORAGE_CHANGE, profileChange, type StorageChange } from '@/common/storageSettings';
 
 // What a storage form of an existing warehouse has changed, and so how it can be
@@ -67,7 +68,29 @@ export function useStorageChange(opts: {
     baseline.value = JSON.parse(JSON.stringify(opts.raw()));
   }
 
-  return { seal, change, credentialChanged, credentialKept, edits, rebase };
+  // The stored credential mode changed on the server. A reader who left the
+  // credential alone now sees the stored one; a changed mode or a typed
+  // credential stays as it is.
+  function adoptMode(mode: string | undefined): boolean {
+    if (!mode || !baseline.value || credentialChanged.value) return false;
+    opts.credential['credential-type'] = mode;
+    seededMode.value = mode;
+    return true;
+  }
+
+  return { seal, change, credentialChanged, credentialKept, edits, rebase, adoptMode };
+}
+
+// The mode a form shows for a warehouse's `storage-credential-type`: null is a
+// warehouse without a credential, undefined says nothing (an older server), and a
+// mode the form does not offer is left alone.
+export function freshCredentialMode(
+  stored: { 'credential-type'?: string } | null | undefined,
+  offered: string[],
+): string | undefined {
+  if (stored === undefined) return undefined;
+  const mode = stored === null ? NO_CREDENTIAL : stored['credential-type'];
+  return mode && offered.includes(mode) ? mode : undefined;
 }
 
 // Puts a fresh server profile into a form whose reader is mid-edit: the form's

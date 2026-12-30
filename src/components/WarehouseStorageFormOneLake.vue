@@ -224,6 +224,7 @@ import { credentialNote } from '@/common/storageSave';
 import {
   anyFilled,
   KEPT_CREDENTIAL_NOTE,
+  freshCredentialMode,
   rebaseProfile,
   useStorageChange,
 } from '@/composables/useStorageChange';
@@ -417,6 +418,7 @@ const {
   credentialKept,
   edits: changeEdits,
   rebase: rebaseChange,
+  adoptMode,
 } = useStorageChange({
   raw: () => ({ ...profile, 'storage-layout': buildLayout() }),
   credential,
@@ -453,7 +455,16 @@ const readonlyCredentialNote = computed(() =>
 
 // The warehouse was read again while the reader is editing: show the fresh copy,
 // compare against it, and keep what the reader changed and typed.
-function rebase(fresh: Record<string, any>) {
+function rebase(
+  fresh: Record<string, any>,
+  storedCredential?: { 'credential-type'?: string } | null,
+) {
+  const adopted = adoptMode(
+    freshCredentialMode(
+      storedCredential,
+      authModes.value.map((m) => m.value),
+    ),
+  );
   rebaseProfile({
     profile,
     defaults: PROFILE_DEFAULTS,
@@ -462,7 +473,7 @@ function rebase(fresh: Record<string, any>) {
     restore: { 'storage-layout': setLayout },
     rebase: () => {
       const data = JSON.parse(JSON.stringify(getData()));
-      data['storage-credential'] = JSON.parse(baseline)['storage-credential'];
+      if (!adopted) data['storage-credential'] = JSON.parse(baseline)['storage-credential'];
       baseline = JSON.stringify(data);
       profileBaseline.value = JSON.stringify(data['storage-profile']);
       rebaseChange();

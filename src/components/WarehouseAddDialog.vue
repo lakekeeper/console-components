@@ -1425,7 +1425,10 @@ const storageFormRef = ref<{
   change?: StorageChange;
   credentialChanged?: boolean;
   credentialKept?: boolean;
-  rebase?: (fresh: Record<string, any>) => void;
+  rebase?: (
+    fresh: Record<string, any>,
+    storedCredential?: { 'credential-type'?: string } | null,
+  ) => void;
 } | null>(null);
 
 // The provider catalogue and the deployment's order/hidden hints are shared with
@@ -2028,7 +2031,11 @@ watch(
     const form = storageFormRef.value;
     const editing = storageFormDirty.value && form?.rebase;
     seedStorageFromWarehouse(props.warehouse);
-    if (editing) form.rebase!(deepClone(props.warehouse['storage-profile']) as any);
+    if (editing)
+      form.rebase!(
+        deepClone(props.warehouse['storage-profile']) as any,
+        props.warehouse['storage-credential-type'] as any,
+      );
     else if (!storageFormDirty.value) importKey.value++;
   },
   { deep: true },
