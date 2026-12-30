@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.42.0](https://github.com/lakekeeper/console-components/compare/v0.41.0...v0.42.0) (2026-12-30)
+
+
+### Features
+
+* **sql:** upgrade DuckDB-Wasm and Iceberg to DuckDB 2.0.0 ([#394](https://github.com/lakekeeper/console-components/issues/394)) ([d4641ab](https://github.com/lakekeeper/console-components/commit/d4641abbd83a9150a571d799b29384967fb87341))
+* **ui:** change storage settings without the credential (LK-1055) ([d41d8e6](https://github.com/lakekeeper/console-components/commit/d41d8e61c10b9e24e235619c8eb8cd8ce8b8abca))
+
+
+### Bug Fixes
+
+* **sql:** go back to DuckDB 1.x (revert [#394](https://github.com/lakekeeper/console-components/issues/394)) ([efba4ce](https://github.com/lakekeeper/console-components/commit/efba4ce3b6616dc6d3976f1bc6e90d68ee54dd6d))
+* **ui:** keep storage edits through a reload and gate the credential by mode ([70f45cc](https://github.com/lakekeeper/console-components/commit/70f45ccbb0008814c15bddcbebd70fb21112d0d3))
+* **ui:** keep the stored credential mode and tag rows through a reload ([5015427](https://github.com/lakekeeper/console-components/commit/5015427b50af2effe8f8d5d78cc80ba4738f0ad4))
+
 ## [0.41.0](https://github.com/lakekeeper/console-components/compare/v0.40.0...v0.41.0) (2026-12-21)
 
 
