@@ -468,7 +468,12 @@ import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useVisualStore } from '@/stores/visual';
 import { credentialNote, CREDENTIAL_MISSING, NO_CREDENTIAL } from '@/common/storageSave';
 import { S3_REGIONS } from '@/common/storageRegions';
-import { anyFilled, KEPT_CREDENTIAL_NOTE, useStorageChange } from '@/composables/useStorageChange';
+import {
+  anyFilled,
+  KEPT_CREDENTIAL_NOTE,
+  rebaseProfile,
+  useStorageChange,
+} from '@/composables/useStorageChange';
 
 export type S3Flavor = 'aws' | 'cloudflare-r2' | 'aliyun-oss' | 's3-compat';
 
@@ -508,6 +513,7 @@ const profile = reactive<Record<string, any>>({
   'remote-signing-enabled': true,
   'sts-enabled': props.flavor === 'cloudflare-r2' || props.flavor === 'aliyun-oss',
 });
+const PROFILE_DEFAULTS = JSON.parse(JSON.stringify(profile));
 
 const credential = reactive<Record<string, any>>({
   type: 's3',
@@ -593,6 +599,24 @@ const layoutExample = computed(() => {
   return '';
 });
 
+function setLayout(layout?: {
+  type?: typeof layoutType.value;
+  tabular?: string;
+  namespace?: string;
+}) {
+  layoutType.value = layout?.type ?? 'default';
+  layoutTabular.value = layout?.tabular ?? 'tabular-{name}-{uuid}';
+  layoutNamespace.value = layout?.namespace ?? 'ns-{name}-{uuid}';
+}
+
+function setSessionTags(tags?: Record<string, unknown>) {
+  sessionTags.splice(
+    0,
+    sessionTags.length,
+    ...Object.entries(tags ?? {}).map(([key, value]) => ({ key, value: String(value) })),
+  );
+}
+
 function buildLayout() {
   if (layoutType.value === 'tabular-only')
     return { type: 'tabular-only', tabular: layoutTabular.value };
@@ -614,6 +638,14 @@ function toNumberOrUndefined(value: unknown) {
   const n = Number(value);
   return Number.isFinite(n) ? n : undefined;
 }
+
+// The credential inputs of each mode; the others are hidden. No credential has none.
+const CREDENTIAL_KEYS: Record<string, string[]> = {
+  'access-key': ['access-key-id', 'secret-access-key', 'external-id'],
+  'aliyun-oss': ['access-key-id', 'secret-access-key', 'external-id'],
+  'aws-system-identity': ['external-id'],
+  'cloudflare-r2': ['access-key-id', 'secret-access-key', 'token', 'account-id'],
+};
 
 function getData() {
   const cleanProfile: Record<string, any> = { ...profile };
@@ -645,14 +677,8 @@ function getData() {
   // Sent as null: the warehouse then carries no credential at all.
   if (type === NO_CREDENTIAL)
     return { 'storage-profile': cleanProfile, 'storage-credential': null };
-  const keep: Record<string, string[]> = {
-    'access-key': ['access-key-id', 'secret-access-key', 'external-id'],
-    'aliyun-oss': ['access-key-id', 'secret-access-key', 'external-id'],
-    'aws-system-identity': ['external-id'],
-    'cloudflare-r2': ['access-key-id', 'secret-access-key', 'token', 'account-id'],
-  };
   const cleanCredential: Record<string, any> = { type: 's3', 'credential-type': type };
-  for (const k of keep[type] ?? []) {
+  for (const k of CREDENTIAL_KEYS[type] ?? []) {
     if (credential[k] !== undefined && credential[k] !== '') cleanCredential[k] = credential[k];
   }
   return { 'storage-profile': cleanProfile, 'storage-credential': cleanCredential };
@@ -700,17 +726,12 @@ const {
   change,
   credentialChanged,
   credentialKept,
+  edits: changeEdits,
+  rebase: rebaseChange,
 } = useStorageChange({
   raw: () => ({ ...profile, 'storage-layout': buildLayout(), 'sts-session-tags': sessionTagMap() }),
   credential,
-  credentialTyped: () =>
-    anyFilled(credential, [
-      'access-key-id',
-      'secret-access-key',
-      'token',
-      'account-id',
-      'external-id',
-    ]),
+  credentialTyped: () => anyFilled(credential, CREDENTIAL_KEYS[authMode.value] ?? []),
   keepsCredential: () => !!props.lockLocation,
 });
 // No required marks on the credential while the stored one is kept.
@@ -730,6 +751,25 @@ const readonlyCredentialNote = computed(() =>
   ),
 );
 
+// The warehouse was read again while the reader is editing: show the fresh copy,
+// compare against it, and keep what the reader changed and typed.
+function rebase(fresh: Record<string, any>) {
+  rebaseProfile({
+    profile,
+    defaults: PROFILE_DEFAULTS,
+    fresh,
+    edits: changeEdits(),
+    restore: { 'storage-layout': setLayout, 'sts-session-tags': setSessionTags },
+    rebase: () => {
+      const data = JSON.parse(dirtySnapshot());
+      data['storage-credential'] = JSON.parse(baseline)['storage-credential'];
+      baseline = JSON.stringify(data);
+      profileBaseline.value = JSON.stringify(data['storage-profile']);
+      rebaseChange();
+    },
+  });
+}
+
 defineExpose({
   getData,
   isComplete,
@@ -738,6 +778,7 @@ defineExpose({
   change,
   credentialChanged,
   credentialKept,
+  rebase,
 });
 
 const visual = useVisualStore();

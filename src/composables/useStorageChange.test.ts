@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { reactive } from 'vue';
-import { anyFilled, useStorageChange } from './useStorageChange';
+import { anyFilled, rebaseProfile, useStorageChange } from './useStorageChange';
 
 function setup(keeps = true) {
   const profile = reactive<Record<string, any>>({
@@ -48,5 +48,44 @@ describe('useStorageChange', () => {
 
   it('keeps nothing in the create flow', () => {
     expect(setup(false).credentialKept.value).toBe(false);
+  });
+
+  it('rebases onto a fresh copy, keeping the edits and the typed credential', () => {
+    const s = setup();
+    const defaults = { type: 's3', bucket: '', 'sts-enabled': false };
+    s.profile['sts-token-validity-seconds'] = 600;
+    s.credential['access-key-id'] = 'AKIA';
+    rebaseProfile({
+      profile: s.profile,
+      defaults,
+      fresh: {
+        type: 's3',
+        bucket: 'b',
+        'sts-enabled': true,
+        region: 'eu',
+        'sts-token-validity-seconds': 3600,
+      },
+      edits: s.edits(),
+      rebase: s.rebase,
+    });
+    // The fresh field is taken, the edited one kept and still reported as a change.
+    expect(s.profile.region).toBe('eu');
+    expect(s.profile['sts-token-validity-seconds']).toBe(600);
+    expect(s.change.value.settings).toEqual({ 'sts-token-validity-seconds': 600 });
+    expect(s.credential['access-key-id']).toBe('AKIA');
+    expect(s.credentialChanged.value).toBe(true);
+  });
+
+  it('keeps the seeded credential mode across a rebase', () => {
+    const s = setup();
+    s.credential['credential-type'] = 'aws-system-identity';
+    rebaseProfile({
+      profile: s.profile,
+      defaults: {},
+      fresh: { ...s.profile },
+      edits: s.edits(),
+      rebase: s.rebase,
+    });
+    expect(s.credentialChanged.value).toBe(true);
   });
 });

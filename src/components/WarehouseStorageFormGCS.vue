@@ -205,7 +205,11 @@
 
 <script setup lang="ts">
 import { credentialNote } from '@/common/storageSave';
-import { KEPT_CREDENTIAL_NOTE, useStorageChange } from '@/composables/useStorageChange';
+import {
+  KEPT_CREDENTIAL_NOTE,
+  rebaseProfile,
+  useStorageChange,
+} from '@/composables/useStorageChange';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useVisualStore } from '@/stores/visual';
 
@@ -243,6 +247,7 @@ const profile = reactive<Record<string, any>>({
   bucket: '',
   'sts-enabled': true,
 });
+const PROFILE_DEFAULTS = JSON.parse(JSON.stringify(profile));
 
 const credential = reactive<Record<string, any>>({
   type: 'gcs',
@@ -351,6 +356,16 @@ const layoutExample = computed(() => {
   return '';
 });
 
+function setLayout(layout?: {
+  type?: typeof layoutType.value;
+  tabular?: string;
+  namespace?: string;
+}) {
+  layoutType.value = layout?.type ?? 'default';
+  layoutTabular.value = layout?.tabular ?? 'tabular-{name}-{uuid}';
+  layoutNamespace.value = layout?.namespace ?? 'ns-{name}-{uuid}';
+}
+
 function buildLayout() {
   if (layoutType.value === 'tabular-only')
     return { type: 'tabular-only', tabular: layoutTabular.value };
@@ -420,10 +435,13 @@ const {
   change,
   credentialChanged,
   credentialKept,
+  edits: changeEdits,
+  rebase: rebaseChange,
 } = useStorageChange({
   raw: () => ({ ...profile, 'storage-layout': buildLayout() }),
   credential,
-  credentialTyped: () => !!keyString.value,
+  // Only the key mode has an input; a key left in it after switching away is hidden.
+  credentialTyped: () => authMode.value === 'service-account-key' && !!keyString.value,
   keepsCredential: () => !!props.lockLocation,
 });
 
@@ -451,7 +469,34 @@ const readonlyCredentialNote = computed(() =>
   ),
 );
 
-defineExpose({ getData, isComplete, profileChanged, change, credentialChanged, credentialKept });
+// The warehouse was read again while the reader is editing: show the fresh copy,
+// compare against it, and keep what the reader changed and typed.
+function rebase(fresh: Record<string, any>) {
+  rebaseProfile({
+    profile,
+    defaults: PROFILE_DEFAULTS,
+    fresh,
+    edits: changeEdits(),
+    restore: { 'storage-layout': setLayout },
+    rebase: () => {
+      const data = JSON.parse(JSON.stringify(getData()));
+      data['storage-credential'] = JSON.parse(baseline)['storage-credential'];
+      baseline = JSON.stringify(data);
+      profileBaseline.value = JSON.stringify(data['storage-profile']);
+      rebaseChange();
+    },
+  });
+}
+
+defineExpose({
+  getData,
+  isComplete,
+  profileChanged,
+  change,
+  credentialChanged,
+  credentialKept,
+  rebase,
+});
 </script>
 
 <style scoped>
