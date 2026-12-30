@@ -221,7 +221,12 @@
 
 <script setup lang="ts">
 import { credentialNote } from '@/common/storageSave';
-import { anyFilled, KEPT_CREDENTIAL_NOTE, useStorageChange } from '@/composables/useStorageChange';
+import {
+  anyFilled,
+  KEPT_CREDENTIAL_NOTE,
+  rebaseProfile,
+  useStorageChange,
+} from '@/composables/useStorageChange';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useVisualStore } from '@/stores/visual';
 
@@ -261,6 +266,7 @@ const profile = reactive<Record<string, any>>({
   'top-level-folder': 'Files',
   'sas-enabled': true,
 });
+const PROFILE_DEFAULTS = JSON.parse(JSON.stringify(profile));
 
 const credential = reactive<Record<string, any>>({
   type: 'az',
@@ -317,6 +323,16 @@ const layoutExample = computed(() => {
   return '';
 });
 
+function setLayout(layout?: {
+  type?: typeof layoutType.value;
+  tabular?: string;
+  namespace?: string;
+}) {
+  layoutType.value = layout?.type ?? 'default';
+  layoutTabular.value = layout?.tabular ?? 'tabular-{name}-{uuid}';
+  layoutNamespace.value = layout?.namespace ?? 'ns-{name}-{uuid}';
+}
+
 function buildLayout() {
   if (layoutType.value === 'tabular-only')
     return { type: 'tabular-only', tabular: layoutTabular.value };
@@ -366,6 +382,12 @@ function toNumberOrUndefined(value: unknown) {
   return Number.isFinite(n) ? n : undefined;
 }
 
+// The credential inputs of each mode; the others are hidden.
+const CREDENTIAL_KEYS: Record<string, string[]> = {
+  'client-credentials': ['client-id', 'client-secret', 'tenant-id'],
+  'azure-system-identity': [],
+};
+
 // Drop keys that do not belong to the selected mode.
 function getData() {
   const cleanProfile: Record<string, any> = { ...profile };
@@ -377,12 +399,8 @@ function getData() {
     );
 
   const type = credential['credential-type'];
-  const keep: Record<string, string[]> = {
-    'client-credentials': ['client-id', 'client-secret', 'tenant-id'],
-    'azure-system-identity': [],
-  };
   const cleanCredential: Record<string, any> = { type: 'az', 'credential-type': type };
-  for (const k of keep[type] ?? []) {
+  for (const k of CREDENTIAL_KEYS[type] ?? []) {
     if (credential[k] !== undefined && credential[k] !== '') cleanCredential[k] = credential[k];
   }
   return { 'storage-profile': cleanProfile, 'storage-credential': cleanCredential };
@@ -397,10 +415,12 @@ const {
   change,
   credentialChanged,
   credentialKept,
+  edits: changeEdits,
+  rebase: rebaseChange,
 } = useStorageChange({
   raw: () => ({ ...profile, 'storage-layout': buildLayout() }),
   credential,
-  credentialTyped: () => anyFilled(credential, ['client-id', 'client-secret', 'tenant-id']),
+  credentialTyped: () => anyFilled(credential, CREDENTIAL_KEYS[authMode.value] ?? []),
   keepsCredential: () => !!props.lockLocation,
 });
 // No required marks on the credential while the stored one is kept.
@@ -431,5 +451,32 @@ const readonlyCredentialNote = computed(() =>
   ),
 );
 
-defineExpose({ getData, isComplete, profileChanged, change, credentialChanged, credentialKept });
+// The warehouse was read again while the reader is editing: show the fresh copy,
+// compare against it, and keep what the reader changed and typed.
+function rebase(fresh: Record<string, any>) {
+  rebaseProfile({
+    profile,
+    defaults: PROFILE_DEFAULTS,
+    fresh,
+    edits: changeEdits(),
+    restore: { 'storage-layout': setLayout },
+    rebase: () => {
+      const data = JSON.parse(JSON.stringify(getData()));
+      data['storage-credential'] = JSON.parse(baseline)['storage-credential'];
+      baseline = JSON.stringify(data);
+      profileBaseline.value = JSON.stringify(data['storage-profile']);
+      rebaseChange();
+    },
+  });
+}
+
+defineExpose({
+  getData,
+  isComplete,
+  profileChanged,
+  change,
+  credentialChanged,
+  credentialKept,
+  rebase,
+});
 </script>

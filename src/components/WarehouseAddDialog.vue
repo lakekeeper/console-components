@@ -593,7 +593,7 @@
           size="small"
           variant="outlined"
           prepend-icon="mdi-restore"
-          :disabled="!storageFormDirty"
+          :disabled="!storageFormDirty || settingsSaving"
           @click="resetProviderPane">
           Reset
         </v-btn>
@@ -887,8 +887,20 @@ const mayEditSettings = computed(
 );
 // The storage forms are separate components; their inputs are locked through
 // Vuetify defaults rather than a prop on each.
-const storageFormDefaults = computed(() =>
-  mayStorage.value
+const storageFormDefaults = computed(() => {
+  // While a settings save is in flight the form holds still: the save closes the
+  // dialog on success, and an edit made meanwhile would go with it unsaved.
+  if (mayStorage.value && settingsSaving.value)
+    return {
+      VTextField: { readonly: true },
+      VTextarea: { readonly: true },
+      VSelect: { readonly: true },
+      VCombobox: { readonly: true },
+      VSwitch: { disabled: true },
+      VBtnToggle: { disabled: true },
+      VBtn: { disabled: true },
+    };
+  return mayStorage.value
     ? {}
     : {
         // Shown as values, not as inputs: plain fields without a box, no hints
@@ -900,8 +912,8 @@ const storageFormDefaults = computed(() =>
         VSwitch: { disabled: true },
         VBtnToggle: { disabled: true },
         VBtn: { disabled: true },
-      },
-);
+      };
+});
 
 // Bumping this remounts the storage pane, which is how it re-reads its seed —
 // used by Import, by Reset, and after a successful update.
@@ -1413,6 +1425,7 @@ const storageFormRef = ref<{
   change?: StorageChange;
   credentialChanged?: boolean;
   credentialKept?: boolean;
+  rebase?: (fresh: Record<string, any>) => void;
 } | null>(null);
 
 // The provider catalogue and the deployment's order/hidden hints are shared with
@@ -1565,9 +1578,18 @@ const storageFormMissing = computed<string>(() => storageFormRef.value?.missingI
 // that sends everything.
 const storageProfileChanged = computed(() => storageFormRef.value?.profileChanged ?? true);
 // Verifying checks the configuration with the credential in the form, so a kept
-// (unseen) credential leaves nothing to verify with.
+// (unseen) secret leaves nothing to verify with. A system identity or "No
+// credential" has no secret: the form already holds the whole configuration.
+function credentialNeedsSecret(credential: Record<string, any> | null | undefined): boolean {
+  if (!credential) return false;
+  const type = String(credential['credential-type'] ?? '');
+  return !['azure-system-identity', 'gcp-system-identity'].includes(type);
+}
 const canVerify = computed(
-  () => storageFormComplete.value && !storageFormRef.value?.credentialKept,
+  () =>
+    storageFormComplete.value &&
+    (!storageFormRef.value?.credentialKept ||
+      !credentialNeedsSecret(currentStorageData()?.['storage-credential'] as any)),
 );
 
 const verifyBlockedHint =
@@ -1996,13 +2018,18 @@ onMounted(() => {
 
 // The menu mounts this dialog eagerly, often before the warehouse has been read,
 // so the storage pane may have been seeded from placeholders. Re-seed whenever
-// the stored profile changes — unless the reader is mid-edit there.
+// the stored profile changes. A reader mid-edit (a save refused as a conflict
+// reads the warehouse again) keeps the edits and the typed credential, laid over
+// the fresh copy, so a later full-profile save cannot send back stale fields.
 watch(
   () => [props.warehouse?.['storage-profile'], props.warehouse?.['storage-credential-type']],
   () => {
-    if (!isSettingsFlow.value || !props.warehouse || storageFormDirty.value) return;
+    if (!isSettingsFlow.value || !props.warehouse) return;
+    const form = storageFormRef.value;
+    const editing = storageFormDirty.value && form?.rebase;
     seedStorageFromWarehouse(props.warehouse);
-    importKey.value++;
+    if (editing) form.rebase!(deepClone(props.warehouse['storage-profile']) as any);
+    else if (!storageFormDirty.value) importKey.value++;
   },
   { deep: true },
 );

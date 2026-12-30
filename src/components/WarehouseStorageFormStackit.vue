@@ -313,7 +313,12 @@
 
 <script setup lang="ts">
 import { credentialNote, CREDENTIAL_MISSING, NO_CREDENTIAL } from '@/common/storageSave';
-import { anyFilled, KEPT_CREDENTIAL_NOTE, useStorageChange } from '@/composables/useStorageChange';
+import {
+  anyFilled,
+  KEPT_CREDENTIAL_NOTE,
+  rebaseProfile,
+  useStorageChange,
+} from '@/composables/useStorageChange';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { STACKIT_REGIONS } from '@/common/storageRegions';
 
@@ -345,6 +350,7 @@ const profile = reactive<Record<string, any>>({
   'sts-enabled': true,
   'push-s3-delete-disabled': true,
 });
+const PROFILE_DEFAULTS = JSON.parse(JSON.stringify(profile));
 
 // STACKIT keeps its own credential enum rather than reusing the S3 one, so the
 // wire type is `stackit` on both halves of the pair.
@@ -418,6 +424,16 @@ const layoutExample = computed(() => {
     );
   return '';
 });
+
+function setLayout(layout?: {
+  type?: typeof layoutType.value;
+  tabular?: string;
+  namespace?: string;
+}) {
+  layoutType.value = layout?.type ?? 'default';
+  layoutTabular.value = layout?.tabular ?? 'tabular-{name}-{uuid}';
+  layoutNamespace.value = layout?.namespace ?? 'ns-{name}-{uuid}';
+}
 
 function buildLayout() {
   if (layoutType.value === 'tabular-only')
@@ -503,10 +519,15 @@ const {
   change,
   credentialChanged,
   credentialKept,
+  edits: changeEdits,
+  rebase: rebaseChange,
 } = useStorageChange({
   raw: () => ({ ...profile, 'storage-layout': buildLayout() }),
   credential,
-  credentialTyped: () => anyFilled(credential, ['access-key-id', 'secret-access-key']),
+  // "No credential" hides the key inputs, so what is left in them does not count.
+  credentialTyped: () =>
+    credential['credential-type'] !== NO_CREDENTIAL &&
+    anyFilled(credential, ['access-key-id', 'secret-access-key']),
   keepsCredential: () => !!props.lockLocation,
 });
 // No required marks on the credential while the stored one is kept.
@@ -524,6 +545,26 @@ const readonlyCredentialNote = computed(() =>
   credentialNote(String(credential['credential-type']), 'Access key'),
 );
 
+// The warehouse was read again while the reader is editing: show the fresh copy,
+// compare against it, and keep what the reader changed and typed.
+function rebase(fresh: Record<string, any>) {
+  rebaseProfile({
+    profile,
+    defaults: PROFILE_DEFAULTS,
+    fresh,
+    edits: changeEdits(),
+    restore: { 'storage-layout': setLayout },
+    rebase: () => {
+      const data = JSON.parse(JSON.stringify(getData()));
+      data['storage-credential'] = JSON.parse(baseline)['storage-credential'];
+      baseline = JSON.stringify(data);
+      profileBaseline.value = JSON.stringify(data['storage-profile']);
+      rebaseChange();
+    },
+  });
+  useCustomEndpoint.value = !!profile.endpoint;
+}
+
 defineExpose({
   getData,
   isComplete,
@@ -532,6 +573,7 @@ defineExpose({
   change,
   credentialChanged,
   credentialKept,
+  rebase,
 });
 
 const showSecret = ref(false);
